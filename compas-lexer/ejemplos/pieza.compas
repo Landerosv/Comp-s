@@ -1,0 +1,23 @@
+// Pieza de prueba
+tempo = 120bpm;
+compas = 4/4;
+
+patron melodia {
+    C4 1/4, E4 1/4, G4 1/2;
+    silencio 1/2;
+    C#5 1/2 forte;
+}
+
+patron final {
+    G4 1/4, E4 1/8, F4 1/8, C4 1/2;
+    suave < forte;
+}
+
+pista piano "Intro" {
+    repetir 4 {
+        tocar melodia;
+    }
+    tocar melodia + 2;
+    tocar final - 3;
+    tempo = 120bpm -> 97.5bpm;
+}

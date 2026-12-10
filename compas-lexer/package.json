@@ -1,0 +1,10 @@
+{
+  "name": "compas-lexer",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "tabla": "node tabla.mjs",
+    "web": "node servidor.mjs"
+  }
+}
