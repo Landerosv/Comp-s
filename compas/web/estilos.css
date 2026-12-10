@@ -51,12 +51,12 @@ tbody tr:hover { background: var(--sel); }
 .pr { color: var(--pr); font-weight: 600; } .id { color: var(--id); } .lit { color: var(--lit); }
 .op { color: var(--op); } .del { color: var(--del); } .fin { color: var(--suave); font-style: italic; }
 tr.err td { background: var(--err-fondo); color: var(--err); }
-#errores-caja { margin-bottom: 12px; padding: 8px 12px; background: var(--err-fondo); border-radius: 6px; }
-#errores { margin: 0; padding-left: 18px; font: 13px ui-monospace, Consolas, monospace; color: var(--err); }
-#errores li { cursor: pointer; }
+#errores-caja, #errores-sint-caja { margin-bottom: 12px; padding: 8px 12px; background: var(--err-fondo); border-radius: 6px; }
+#errores, #errores-sint { margin: 0; padding-left: 18px; font: 13px ui-monospace, Consolas, monospace; color: var(--err); }
+#errores li, #errores-sint li { cursor: pointer; }
 .ayuda { margin: 8px 0 0; font-size: 12px; color: var(--suave); }
 
-.pestanas { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--borde); }
+.pestanas { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--borde); }
 .pestanas button { border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0;
   background: none; color: var(--suave); }
 .pestanas button:hover { color: var(--texto); }
@@ -66,3 +66,46 @@ tr.err td { background: var(--err-fondo); color: var(--err); }
 .badge:empty { display: none; }
 .vacio { color: var(--suave); margin: 0; }
 tr.acepta td:nth-child(2) { color: var(--lit); font-weight: 600; }
+/* ---- Pestaña Sintaxis ---- */
+.h-sint { background: var(--err-fondo); text-decoration: underline wavy var(--err); }
+.barra-arbol { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.barra-arbol .ayuda { margin: 0; }
+.barra-arbol button { padding: 3px 8px; font-size: 12px; }
+.arbol { padding: 8px 10px; font: 13px/1.6 ui-monospace, Consolas, monospace; }
+.arbol details, .arbol .nodo-hoja { margin: 0; }
+.arbol summary, .arbol .nodo-hoja { cursor: pointer; border-radius: 4px; padding: 0 4px; }
+.arbol summary:hover, .arbol .nodo-hoja:hover { background: var(--sel); }
+.arbol .nodo-hijos { margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--borde); }
+.arbol .nodo-hoja { padding-left: 18px; }         /* alinea con las filas que tienen triángulo */
+.nodo-tipo { color: var(--pr); font-weight: 600; }
+.nodo-clave { color: var(--suave); } .nodo-valor { color: var(--lit); }
+.nodo-pos { color: var(--suave); font-size: 12px; margin-left: 6px; }
+.nodo-error .nodo-tipo, .nodo-error .nodo-msg { color: var(--err); }
+.nodo-error { background: var(--err-fondo); }
+
+/* ---- Pestaña Gramática ---- */
+.contenido-gram { padding: 4px 10px 10px; }
+.contenido-gram h4 { margin: 14px 0 6px; font-size: 13px; color: var(--texto); }
+.contenido-gram table { width: auto; margin-bottom: 4px; }
+.contenido-gram tbody tr { cursor: default; }
+.contenido-gram td.nt, .contenido-gram th.nt { color: var(--id); font-weight: 600; }
+.contenido-gram td.tk { color: var(--lit); }
+.contenido-gram td.celda-m { color: var(--pr); font-weight: 600; text-align: center; }
+.contenido-gram td.vacia-m { color: var(--suave); text-align: center; }
+.contenido-gram th { text-align: center; }
+.contenido-gram .ok { color: var(--id); } .contenido-gram .mal { color: var(--err); }
+code { font: 12px ui-monospace, Consolas, monospace; background: var(--fondo); padding: 1px 4px; border-radius: 3px; }
+
+/* Entrada del parser y tabla de símbolos */
+.entrada-parser { margin-bottom: 10px; border: 1px solid var(--borde); border-radius: 6px; padding: 6px 10px; }
+.entrada-parser summary { cursor: pointer; font-weight: 600; }
+.fichas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; max-height: 22vh; overflow: auto; }
+.ficha { font: 12px ui-monospace, Consolas, monospace; padding: 2px 6px; border: 1px solid var(--borde);
+         border-radius: 4px; background: var(--fondo); color: var(--texto); cursor: pointer; }
+.ficha:hover { border-color: var(--op); }
+.ficha-mas { font-size: 12px; color: var(--suave); align-self: center; }
+#tabla-simbolos th { text-align: left; padding: 4px 8px; position: sticky; top: 0; background: var(--fondo); }
+#tabla-simbolos td { cursor: pointer; }
+#tabla-simbolos td.aviso { color: #b45309; font-weight: 600; }
+#sin-definir-caja h3 { font-size: 14px; margin: 12px 0 4px; }
+#sin-definir li { cursor: pointer; }

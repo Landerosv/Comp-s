@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compás – Analizador léxico y sintáctico</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header>
+    <h1>Compás <span>analizador léxico y sintáctico</span></h1>
+    <div class="acciones">
+      <button id="btn-ejemplo" type="button">Cargar ejemplo</button>
+      <button id="btn-limpiar" type="button">Limpiar</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Código fuente</h2>
+      <div class="editor-caja">
+      <pre id="gutter" aria-hidden="true">1</pre>
+        <div class="editor-area">
+          <pre id="resaltado" aria-hidden="true"></pre>
+          <textarea id="editor" wrap="off" spellcheck="false" placeholder="Escribe o pega código Compás aquí…"></textarea>
+        </div>
+    </div>
+    </section>
+
+       <section class="panel">
+      <h2>Resultado <small id="resumen"></small></h2>
+
+      <div class="pestanas" role="tablist" aria-label="Salida del análisis">
+        <button id="tab-tokens" class="activa" type="button" role="tab" aria-selected="true" aria-controls="panel-tokens">Tokens</button>
+        <button id="tab-sintaxis" type="button" role="tab" aria-selected="false" aria-controls="panel-sintaxis">Sintaxis</button>
+        <button id="tab-simbolos" type="button" role="tab" aria-selected="false" aria-controls="panel-simbolos">Símbolos</button>
+        <button id="tab-gramatica" type="button" role="tab" aria-selected="false" aria-controls="panel-gramatica">Gramática</button>
+        <button id="tab-errores" type="button" role="tab" aria-selected="false" aria-controls="panel-errores">Errores <span id="cont-errores" class="badge"></span></button>
+        <button id="tab-automata" type="button" role="tab" aria-selected="false" aria-controls="panel-automata">Autómata</button>
+      </div>
+
+      <div id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens">
+        <div class="tabla-caja">
+          <table>
+            <thead><tr><th>Línea:Col</th><th>Token</th><th>Lexema</th><th>Valor</th></tr></thead>
+            <tbody id="tokens"></tbody>
+          </table>
+        </div>
+        <p class="ayuda">Haz clic en un token para seleccionarlo en el código.</p>
+      </div>
+
+      <div id="panel-sintaxis" role="tabpanel" aria-labelledby="tab-sintaxis" hidden>
+        <details id="entrada-parser" class="entrada-parser" open>
+          <summary id="entrada-resumen">Entrada del parser</summary>
+          <div id="entrada-fichas" class="fichas"></div>
+          <p class="ayuda">Son los tokens que recibe el parser, en orden. Los tokens de error léxico (AUX_ERROR) no se le pasan. <code>$</code> es TK_FNA, el fin de entrada. Clic en una ficha para ubicarla en el código.</p>
+        </details>
+        <div class="barra-arbol">
+          <p id="sintaxis-estado" class="ayuda"></p>
+          <span class="acciones">
+            <button id="btn-expandir" type="button">Expandir todo</button>
+            <button id="btn-contraer" type="button">Contraer todo</button>
+          </span>
+        </div>
+        <div id="arbol" class="tabla-caja arbol"></div>
+        <p class="ayuda">Haz clic en un nodo para seleccionar su texto en el código.</p>
+      </div>
+
+      <div id="panel-simbolos" role="tabpanel" aria-labelledby="tab-simbolos" hidden>
+        <p id="simbolos-estado" class="ayuda"></p>
+        <div class="tabla-caja"><table id="tabla-simbolos"></table></div>
+        <div id="sin-definir-caja" hidden>
+          <h3>Referencias sin definir</h3>
+          <ul id="sin-definir"></ul>
+        </div>
+        <p class="ayuda">La tabla se llena al analizar la sintaxis. Que un patrón repetido o sin definir sea un error lo decide el análisis semántico; aquí solo se registra. Clic en una fila para ubicarla en el código.</p>
+      </div>
+
+      <div id="panel-gramatica" role="tabpanel" aria-labelledby="tab-gramatica" hidden>
+        <p id="gramatica-estado" class="ayuda"></p>
+        <div id="gramatica-contenido" class="tabla-caja contenido-gram"></div>
+      </div>
+
+      <div id="panel-errores" role="tabpanel" aria-labelledby="tab-errores" hidden>
+        <p id="sin-errores" class="vacio">No hay errores.</p>
+        <div id="errores-caja" hidden>
+          <h3>Errores léxicos</h3>
+          <ul id="errores"></ul>
+        </div>
+        <div id="errores-sint-caja" hidden>
+          <h3>Errores sintácticos</h3>
+          <ul id="errores-sint"></ul>
+        </div>
+        <p class="ayuda">Haz clic en un error para seleccionarlo en el código.</p>
+      </div>
+
+      <div id="panel-automata" role="tabpanel" aria-labelledby="tab-automata" hidden>
+        <p id="automata-estado" class="ayuda">Cargando…</p>
+        <div class="tabla-caja"><table id="tabla-automata"></table></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

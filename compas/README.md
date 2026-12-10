@@ -1,0 +1,107 @@
+# Compás: analizador léxico y sintáctico
+
+**Compás** es un lenguaje de dominio específico para describir piezas musicales sencillas con texto.
+Este proyecto contiene las dos primeras fases de su compilador, en JavaScript (Node.js), sin dependencias:
+
+1. **Analizador léxico**: autómata finito escrito a mano, sin expresiones regulares.
+2. **Analizador sintáctico**: gramática LL(1) como datos, parser de descenso recursivo y recuperación de errores.
+
+Las fases siguientes (semántica, eventos musicales o MIDI) quedan pendientes.
+
+```
+// Pieza de prueba
+tempo = 120bpm;
+compas = 4/4;
+patron melodia {
+    C4 1/4, E4 1/4, G4 1/2;
+    silencio 1/2;
+    C#5 1/2 forte;
+}
+pista piano "Intro" {
+    repetir 4 { tocar melodia; }
+    tocar melodia + 2;
+    tempo = 120bpm -> 97.5bpm;
+}
+```
+
+## Cómo usarlo
+
+Requiere Node 18 o superior.
+
+| Comando | Qué hace |
+|---|---|
+| `npm test` | Corre las 84 pruebas automáticas (`node --test`). |
+| `npm run web` | Abre la interfaz en <http://localhost:3000/web/> (hace falta el servidor: los módulos ES no cargan con doble clic). |
+| `node demo.mjs [archivo]` | Imprime los tokens de un archivo (por defecto `ejemplos/pieza.compas`). |
+| `npm run arbol -- [archivo]` | Imprime los errores y el árbol sintáctico. |
+| `npm run tabla` | Regenera `docs/tabla_transicion.md` (tabla y diagrama del AFD) desde `src/automata.js`. |
+| `npm run gramatica` | Regenera `docs/gramatica.md` (producciones, FIRST/FOLLOW, tabla M, AFD por regla). Falla si la gramática deja de ser LL(1). |
+
+Como librería:
+
+```js
+import { analizar } from './src/index.js';
+const r = analizar(texto);
+r.tokens;               // tokens (incluye TK_FNA al final)
+r.erroresLexicos;       // mensajes "Error léxico (línea L, columna C): ..."
+r.arbol;                // árbol sintáctico (siempre un Programa; puede contener nodos Error)
+r.erroresSintacticos;   // mensajes "Error sintáctico (línea L, columna C): ..."
+r.completo;             // true si no hubo errores sintácticos
+```
+
+## Estructura
+
+```
+src/
+  tokens.js     tipos de token y tabla de palabras reservadas
+  clases.js     clases de carácter ([0-9], [a-z]...) sin RegExp
+  automata.js   estados, estados de aceptación y función de transición δ
+  lexer.js      algoritmo: maximal munch, retroceso, línea/columna, errores
+  gramatica.js  la gramática de Compás como datos (única fuente de verdad)
+  ll1.js        anulables, FIRST, FOLLOW, tabla M[A,a] y verificación LL(1)
+  parser.js     descenso recursivo, árbol con atributos, recuperación de errores
+  arbol.js      árbol a texto (consola)
+  index.js      tokenizar(), analizarSintactico() y analizar() (los dos juntos)
+test/           lexer.test.js, gramatica.test.js, parser.test.js
+web/            interfaz (index.html, app.js, estilos.css)
+docs/           documentación generada desde el código
+ejemplos/       pieza.compas
+```
+
+## Analizador léxico
+
+- **Un solo AFD combinado** (q0 a q20) que es la unión de los AFD de cada token. Los primeros caracteres de cada token no se solapan, así que el autómata es determinista.
+- **Coincidencia más larga**: se avanza mientras haya transición y se recuerda el último estado de aceptación. Al quedarse sin transición se *retrocede* a ese punto (`120bmp` da `120` y luego `bmp`).
+- **Desempate**: una palabra reservada se reconoce con el patrón de `ID` y luego se busca en la tabla (`tempo` es reservada, `tempo2` es `ID`).
+- **Errores**: un carácter que no forma token se reporta como `AUX_ERROR` y se sigue leyendo. Un emoji es un solo error.
+- Líneas y columnas empiezan en 1; `\r\n` cuenta como un solo salto; `fin` es exclusivo. Línea y columna se calculan después de decidir cada lexema, nunca durante la exploración, para que el retroceso no obligue a deshacer contadores.
+- `LIT_FRACCION` sirve para duraciones y para el compás; el sintáctico decide cuál es por el contexto.
+
+## Analizador sintáctico
+
+- **La gramática es LL(1)** y está en `src/gramatica.js` como datos. De ahí se calculan FIRST, FOLLOW y la tabla M, y se verifica que ninguna celda tenga dos producciones. Las pruebas comprueban que ese verificador sí detecta gramáticas que no son LL(1).
+- **Parser híbrido**: una función por no terminal (descenso recursivo), pero cada decisión se toma consultando la tabla M. Así la gramática y el parser no se pueden contradecir.
+- **Árbol con atributos** (`{tipo, atributos, hijos, linea, columna, inicio, fin}`): por ejemplo `Nota` trae letra, alteración, octava, duración y dinámica; `Tocar` trae la transposición con signo. El semántico no tendrá que releer tokens.
+- **Recuperación en modo pánico**: si una sentencia falla, se registra el error, se descartan tokens hasta un `;` (o el `}` que cierra el bloque) y se sigue, de modo que se reportan varios errores en una sola pasada. Lo descartado queda como nodo `Error`. Una declaración nueva (`patron`, `pista`, `compas`) dentro de un bloque indica que faltó un `}`.
+- **Sin errores en cascada**: el parser no ve los `AUX_ERROR` del lexer, y un error en la misma posición que el anterior no se vuelve a reportar.
+
+## Tabla de símbolos
+
+`src/simbolos.js` construye la tabla justo después del parser, recorriendo su árbol (`analizar()` la devuelve como `tablaSimbolos`). Por cada tempo, compás, patrón y pista guarda dónde se declaró (puede ser más de una vez), su contenido (notas, silencios, cambios de dinámica, patrones que toca una pista) y sus usos (`tocar`), con la transposición y cuántas veces se repite (producto de los `repetir` que lo envuelven). Los `tocar` de patrones inexistentes van a `sinDefinir`.
+
+Decisión: la tabla solo **registra**; no lanza errores. Que un patrón repetido o no definido sea error es del análisis semántico, que leerá esta tabla. Se ve con `npm run simbolos` o en la pestaña *Símbolos*; la pestaña *Sintaxis* muestra además la entrada del parser (tokens sin AUX_ERROR).
+
+Funciones del analizador según la actividad: tokens → árbol (hecho), tabla de símbolos (hecho), reporte de errores (hecho), chequeo de tipos (por casilla, lo impone la gramática; lo demás es semántico) y código intermedio (etapa posterior).
+
+## Pruebas
+
+`npm test` ejecuta 84 pruebas (cobertura de líneas ~99.6 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación y dos *fuzz* de 1000 entradas rotas al azar.
+
+## Límites conocidos y decisiones abiertas
+
+- **Un archivo vacío es válido** (`Programa` es anulable). Exigir `tempo` o `compas` le toca al semántico.
+- **Los paréntesis** existen como tokens pero la gramática no los usa: si aparecen, el sintáctico los reporta como símbolo inesperado.
+- **`silencio` puede ir dentro de una lista con comas** (`C4 1/4, silencio 1/4;`). Es una ampliación de la gramática; se revierte con dos líneas en `gramatica.js`.
+- **Máximo 200 `repetir` anidados.** El parser es recursivo y sin tope agotaría la pila; pasado el límite se reporta un error normal.
+- **Pendiente del semántico:** patrones no definidos o repetidos, tabla de símbolos, que los patrones sumen compases enteros, dinámicas incoherentes como `forte < suave`.
+- **RegExp:** `src/` no usa ninguna. Solo `tabla.mjs` tiene una, para dar formato a las etiquetas del diagrama (pendiente confirmar con la maestra si está permitido).

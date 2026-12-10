@@ -1,0 +1,14 @@
+{
+  "name": "compas",
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "tabla": "node tabla.mjs",
+    "web": "node servidor.mjs",
+    "gramatica": "node gramatica.mjs",
+    "arbol": "node arbol.mjs",
+    "simbolos": "node simbolos.mjs"
+  },
+  "description": "Analizador léxico y sintáctico del DSL Compás (música como texto)"
+}
