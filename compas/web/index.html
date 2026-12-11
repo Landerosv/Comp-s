@@ -8,32 +8,41 @@
 </head>
 <body>
   <header>
-    <h1>Compás <span>analizador léxico y sintáctico</span></h1>
+    <h1><span class="logo" aria-hidden="true">𝄞</span> Compás <span class="sub">analizador léxico y sintáctico</span></h1>
     <div class="acciones">
+      <button id="btn-abrir" type="button" title="Abrir un archivo .compas (Ctrl+O)">Abrir</button>
+      <button id="btn-guardar" type="button" title="Descargar el código como .compas (Ctrl+S)">Guardar</button>
       <button id="btn-ejemplo" type="button">Cargar ejemplo</button>
       <button id="btn-limpiar" type="button">Limpiar</button>
+      <button id="btn-tema" type="button" class="icono" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">◐</button>
+      <input id="archivo" type="file" accept=".compas,.txt,text/plain" hidden>
     </div>
   </header>
 
   <main>
-    <section class="panel">
-      <h2>Código fuente</h2>
+    <section class="panel panel-editor">
+      <h2>Código fuente <small id="nombre-archivo"></small></h2>
       <div class="editor-caja">
-      <pre id="gutter" aria-hidden="true">1</pre>
+        <pre id="gutter" aria-hidden="true">1</pre>
         <div class="editor-area">
           <pre id="resaltado" aria-hidden="true"></pre>
-          <textarea id="editor" wrap="off" spellcheck="false" placeholder="Escribe o pega código Compás aquí…"></textarea>
+          <textarea id="editor" wrap="off" spellcheck="false" aria-label="Código fuente" placeholder="Escribe o pega código Compás aquí…"></textarea>
         </div>
-    </div>
+      </div>
+      <div class="barra-estado">
+        <button id="estado-analisis" type="button" class="estado ok" title="Ver errores">✔ Sin errores</button>
+        <span id="estado-mensaje" class="estado-mensaje"></span>
+        <span id="estado-cursor" class="estado-cursor">Lín 1, Col 1</span>
+      </div>
     </section>
 
-       <section class="panel">
+    <section class="panel panel-resultado">
       <h2>Resultado <small id="resumen"></small></h2>
 
       <div class="pestanas" role="tablist" aria-label="Salida del análisis">
-        <button id="tab-tokens" class="activa" type="button" role="tab" aria-selected="true" aria-controls="panel-tokens">Tokens</button>
+        <button id="tab-tokens" class="activa" type="button" role="tab" aria-selected="true" aria-controls="panel-tokens">Tokens <span id="cont-tokens" class="cuenta"></span></button>
         <button id="tab-sintaxis" type="button" role="tab" aria-selected="false" aria-controls="panel-sintaxis">Sintaxis</button>
-        <button id="tab-simbolos" type="button" role="tab" aria-selected="false" aria-controls="panel-simbolos">Símbolos</button>
+        <button id="tab-simbolos" type="button" role="tab" aria-selected="false" aria-controls="panel-simbolos">Símbolos <span id="cont-simbolos" class="cuenta"></span></button>
         <button id="tab-gramatica" type="button" role="tab" aria-selected="false" aria-controls="panel-gramatica">Gramática</button>
         <button id="tab-errores" type="button" role="tab" aria-selected="false" aria-controls="panel-errores">Errores <span id="cont-errores" class="badge"></span></button>
         <button id="tab-automata" type="button" role="tab" aria-selected="false" aria-controls="panel-automata">Autómata</button>
@@ -82,7 +91,7 @@
       </div>
 
       <div id="panel-errores" role="tabpanel" aria-labelledby="tab-errores" hidden>
-        <p id="sin-errores" class="vacio">No hay errores.</p>
+        <p id="sin-errores" class="vacio sin-errores">✔ No hay errores léxicos ni sintácticos.</p>
         <div id="errores-caja" hidden>
           <h3>Errores léxicos</h3>
           <ul id="errores"></ul>

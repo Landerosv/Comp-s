@@ -79,9 +79,16 @@ function mostrarValor(v) {
 }
 // Selecciona en el editor el fragmento [inicio, fin) del token.
 
+const ALTO_LINEA = 21;                 // 14px × 1.5 (ver estilos.css)
 function seleccionar(t) {
   editor.focus();
   editor.setSelectionRange(t.inicio, t.fin);
+  // Lleva la selección a la vista (el navegador no siempre desplaza un textarea ya enfocado).
+  const linea = editor.value.slice(0, t.inicio).split('\n').length;
+  const y = (linea - 1) * ALTO_LINEA;
+  if (y < editor.scrollTop || y > editor.scrollTop + editor.clientHeight - 2 * ALTO_LINEA)
+    editor.scrollTop = Math.max(0, y - editor.clientHeight / 3);
+  actualizarCursor();
 }
 
 // ---- Árbol sintáctico (nodos { tipo, atributos, hijos, linea, columna, inicio, fin }) ----
@@ -230,8 +237,7 @@ function analizar() {
   const tokensError = tokens.filter((t) => t.tipo === 'AUX_ERROR');
   listaErrores.replaceChildren();
   errores.forEach((mensaje, i) => {
-    const li = document.createElement('li');
-    li.textContent = mensaje;
+    const li = itemError(mensaje, tokensError[i]);
     li.addEventListener('click', () => seleccionar(tokensError[i]));
     listaErrores.append(li);
   });
@@ -240,8 +246,7 @@ function analizar() {
   // Errores sintácticos: cada detalle trae su posición (inicio/fin) para seleccionarlo en el código.
   listaErroresSint.replaceChildren();
   erroresSint.forEach((mensaje, i) => {
-    const li = document.createElement('li');
-    li.textContent = mensaje;
+    const li = itemError(mensaje, detalles[i]);
     li.addEventListener('click', () => seleccionar(detalles[i]));
     listaErroresSint.append(li);
   });
@@ -267,23 +272,139 @@ function analizar() {
   mostrarSimbolos(r.tablaSimbolos);
 
   const n = tokens.length - 1;       // sin contar TK_FNA
-  resumen.textContent = `${n} tokens · ${errores.length} errores léxicos · ${erroresSint.length} sintácticos`;
+  const plural = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+  resumen.textContent = `${plural(n, 'token', 'tokens')} · ${plural(errores.length, 'error léxico', 'errores léxicos')} · ${plural(erroresSint.length, 'sintáctico', 'sintácticos')}`;
   resumen.className = total ? 'mal' : '';
+  $('cont-tokens').textContent = n || '';
+  $('cont-simbolos').textContent = r.tablaSimbolos.simbolos.length || '';
+
+  // Barra de estado: resumen y primer error (clic para ir a él).
+  const estado = $('estado-analisis');
+  estado.className = 'estado ' + (total ? 'mal' : 'ok');
+  estado.textContent = total ? `✖ ${total} error${total === 1 ? '' : 'es'}` : '✔ Sin errores';
+  const primero = [...tokensError.map((t, i) => ({ pos: t, msg: errores[i] })),
+                   ...detalles.map((d, i) => ({ pos: d, msg: erroresSint[i] }))]
+    .sort((a, b) => a.pos.inicio - b.pos.inicio)[0];
+  primerError = primero?.pos ?? null;
+  $('estado-mensaje').textContent = primero
+    ? `${primero.pos.linea}:${primero.pos.columna}  ${primero.msg.slice(primero.msg.indexOf('): ') + 3)}` : '';
+  $('estado-mensaje').title = primero ? primero.msg : '';
 }
 
-editor.addEventListener('input', analizar);
-$('btn-limpiar').addEventListener('click', () => { editor.value = ''; analizar(); editor.focus(); });
+// Un elemento de la lista de errores: chip "línea:col" + mensaje sin el prefijo de posición.
+function itemError(mensaje, pos) {
+  const li = document.createElement('li');
+  const corte = mensaje.indexOf('): ');
+  li.append(span('pos', pos ? `${pos.linea}:${pos.columna}` : '?'),
+            corte === -1 ? mensaje : mensaje.slice(0, mensaje.indexOf(' (')) + ': ' + mensaje.slice(corte + 3));
+  li.title = mensaje;
+  return li;
+}
+
+// ---- Barra de estado ----
+let primerError = null;
+function actualizarCursor() {
+  const antes = editor.value.slice(0, editor.selectionStart).split('\n');
+  const sel = editor.selectionEnd - editor.selectionStart;
+  $('estado-cursor').textContent = `Lín ${antes.length}, Col ${antes.at(-1).length + 1}` + (sel ? ` (${sel} sel.)` : '');
+}
+document.addEventListener('selectionchange', () => { if (document.activeElement === editor) actualizarCursor(); });
+$('estado-analisis').addEventListener('click', () => activar($('tab-errores')));
+$('estado-mensaje').addEventListener('click', () => { if (primerError) seleccionar(primerError); });
+
+const CLAVE_CODIGO = 'compas-codigo';
+editor.addEventListener('input', () => {
+  analizar();
+  try { localStorage.setItem(CLAVE_CODIGO, editor.value); } catch { /* almacenamiento no disponible */ }
+});
+
+// Inserta texto como si se tecleara (conserva Ctrl+Z); si el navegador no lo permite, lo reemplaza a mano.
+function insertar(texto) {
+  if (!document.execCommand('insertText', false, texto)) {
+    editor.setRangeText(texto, editor.selectionStart, editor.selectionEnd, 'end');
+    editor.dispatchEvent(new Event('input'));
+  }
+}
+// Tab / Shift+Tab: sangra o quita sangría (4 espacios) en vez de salir del editor. Esc deja salir con Tab.
+const SANGRIA = '    ';
+let tabLibre = false;
+editor.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { tabLibre = true; return; }
+  if (e.key !== 'Tab' || tabLibre || e.ctrlKey || e.altKey || e.metaKey) return;
+  e.preventDefault();
+  const v = editor.value, a = editor.selectionStart, b = editor.selectionEnd;
+  const multilinea = v.slice(a, b).includes('\n');
+  const ini = a === 0 ? 0 : v.lastIndexOf('\n', a - 1) + 1;           // inicio de la línea del cursor
+  if (!e.shiftKey && !multilinea) { insertar(SANGRIA.slice((a - ini) % 4)); return; }
+  const fin = b > a && v[b - 1] === '\n' ? b - 1 : b;
+  const lineas = v.slice(ini, fin).split('\n');
+  const nuevas = lineas.map((l) => (e.shiftKey ? l.slice(Math.min(4, l.length - l.trimStart().length)) : SANGRIA + l));
+  editor.setSelectionRange(ini, fin);
+  insertar(nuevas.join('\n'));
+  const primeraDif = nuevas[0].length - lineas[0].length;
+  const nuevoA = Math.max(ini, a + primeraDif);
+  editor.setSelectionRange(nuevoA, a === b ? nuevoA : ini + nuevas.join('\n').length);
+});
+editor.addEventListener('blur', () => { tabLibre = false; });
+
+// ---- Abrir y guardar archivos ----
+const nombreArchivo = $('nombre-archivo');
+function cargarTexto(texto, nombre) {
+  editor.value = texto.replace(/^\uFEFF/, '');    // quita el BOM si el archivo lo trae
+  nombreArchivo.textContent = nombre ?? '';
+  editor.dispatchEvent(new Event('input'));
+  editor.setSelectionRange(0, 0);
+  editor.scrollTop = 0;
+  editor.focus();
+}
+async function abrirArchivo(f) {
+  if (!f) return;
+  cargarTexto(await f.text(), f.name);
+}
+function guardar() {
+  const nombre = nombreArchivo.textContent || 'pieza.compas';
+  const url = URL.createObjectURL(new Blob([editor.value], { type: 'text/plain;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: nombre });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const entradaArchivo = $('archivo');
+$('btn-abrir').addEventListener('click', () => entradaArchivo.click());
+entradaArchivo.addEventListener('change', () => { abrirArchivo(entradaArchivo.files[0]); entradaArchivo.value = ''; });
+$('btn-guardar').addEventListener('click', guardar);
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 's') { e.preventDefault(); guardar(); }
+  if (k === 'o') { e.preventDefault(); entradaArchivo.click(); }
+});
+const cajaEditor = document.querySelector('.editor-caja');
+cajaEditor.addEventListener('dragover', (e) => { e.preventDefault(); cajaEditor.classList.add('soltar'); });
+cajaEditor.addEventListener('dragleave', () => cajaEditor.classList.remove('soltar'));
+cajaEditor.addEventListener('drop', (e) => {
+  cajaEditor.classList.remove('soltar');
+  if (!e.dataTransfer.files.length) return;      // texto arrastrado: lo maneja el textarea
+  e.preventDefault();
+  abrirArchivo(e.dataTransfer.files[0]);
+});
+
+// ---- Tema claro/oscuro (se recuerda entre visitas) ----
+const raiz = document.documentElement;
+const temaOscuro = () => raiz.dataset.tema ? raiz.dataset.tema === 'oscuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+$('btn-tema').addEventListener('click', () => {
+  raiz.dataset.tema = temaOscuro() ? 'claro' : 'oscuro';
+  try { localStorage.setItem('compas-tema', raiz.dataset.tema); } catch { /* sin almacenamiento */ }
+});
+$('btn-limpiar').addEventListener('click', () => cargarTexto('', ''));
 $('btn-ejemplo').addEventListener('click', async () => {
   try {
     const r = await fetch('../ejemplos/pieza.compas');
     if (!r.ok) throw new Error(r.status);
-    editor.value = await r.text();
-  } catch (e) {
+    cargarTexto(await r.text(), 'pieza.compas');
+  } catch {
     resumen.textContent = 'No se pudo cargar el ejemplo (¿abriste la página con el servidor?)';
     resumen.className = 'mal';
-    return;
   }
-  analizar();
 });
 
 // ---- Pestañas ----
@@ -295,12 +416,27 @@ function activar(boton) {
     const activa = b === boton;
     b.classList.toggle('activa', activa);
     b.setAttribute('aria-selected', String(activa));
+    b.tabIndex = activa ? 0 : -1;
   });
+  boton.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   paneles.forEach((p) => { p.hidden = p.id !== boton.getAttribute('aria-controls'); });
   if (boton.id === 'tab-automata') cargarAutomata();
   if (boton.id === 'tab-gramatica') cargarGramatica();
 }
-pestanas.forEach((b) => b.addEventListener('click', () => activar(b)));
+pestanas.forEach((b, i) => {
+  b.tabIndex = b.classList.contains('activa') ? 0 : -1;
+  b.addEventListener('click', () => activar(b));
+  // Flechas, Inicio y Fin para moverse entre pestañas (patrón ARIA de tablist).
+  b.addEventListener('keydown', (e) => {
+    const n = pestanas.length;
+    const j = { ArrowRight: i + 1, ArrowLeft: i - 1 + n, Home: 0, End: n - 1 }[e.key];
+    if (j === undefined) return;
+    e.preventDefault();
+    const destino = pestanas[j % n];
+    activar(destino);
+    destino.focus();
+  });
+});
 
 $('btn-expandir').addEventListener('click', () => contenedorArbol.querySelectorAll('details').forEach((d) => { d.open = true; }));
 $('btn-contraer').addEventListener('click', () => contenedorArbol.querySelectorAll('details').forEach((d, i) => { d.open = i === 0; }));
@@ -387,4 +523,11 @@ async function cargarAutomata() {
     estado.textContent = 'No se pudo cargar docs/tabla_transicion.md. Ejecuta "npm run tabla" y abre la página con "npm run web".';
   }
 }
+// ---- Arranque: restaura el tema y el último código escrito ----
+try {
+  const tema = localStorage.getItem('compas-tema');
+  if (tema === 'claro' || tema === 'oscuro') raiz.dataset.tema = tema;
+  editor.value = localStorage.getItem(CLAVE_CODIGO) ?? '';
+} catch { /* sin almacenamiento: se empieza vacío */ }
 analizar();
+actualizarCursor();

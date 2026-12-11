@@ -30,10 +30,11 @@ Requiere Node 18 o superior.
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Corre las 84 pruebas automáticas (`node --test`). |
+| `npm test` | Corre las 92 pruebas automáticas (`node --test`). |
 | `npm run web` | Abre la interfaz en <http://localhost:3000/web/> (hace falta el servidor: los módulos ES no cargan con doble clic). |
 | `node demo.mjs [archivo]` | Imprime los tokens de un archivo (por defecto `ejemplos/pieza.compas`). |
 | `npm run arbol -- [archivo]` | Imprime los errores y el árbol sintáctico. |
+| `npm run simbolos -- [archivo]` | Imprime la tabla de símbolos. |
 | `npm run tabla` | Regenera `docs/tabla_transicion.md` (tabla y diagrama del AFD) desde `src/automata.js`. |
 | `npm run gramatica` | Regenera `docs/gramatica.md` (producciones, FIRST/FOLLOW, tabla M, AFD por regla). Falla si la gramática deja de ser LL(1). |
 
@@ -47,6 +48,7 @@ r.erroresLexicos;       // mensajes "Error léxico (línea L, columna C): ..."
 r.arbol;                // árbol sintáctico (siempre un Programa; puede contener nodos Error)
 r.erroresSintacticos;   // mensajes "Error sintáctico (línea L, columna C): ..."
 r.completo;             // true si no hubo errores sintácticos
+r.tablaSimbolos;        // { simbolos, sinDefinir } (ver «Tabla de símbolos»)
 ```
 
 ## Estructura
@@ -60,9 +62,10 @@ src/
   gramatica.js  la gramática de Compás como datos (única fuente de verdad)
   ll1.js        anulables, FIRST, FOLLOW, tabla M[A,a] y verificación LL(1)
   parser.js     descenso recursivo, árbol con atributos, recuperación de errores
+  simbolos.js   tabla de símbolos construida a partir del árbol
   arbol.js      árbol a texto (consola)
   index.js      tokenizar(), analizarSintactico() y analizar() (los dos juntos)
-test/           lexer.test.js, gramatica.test.js, parser.test.js
+test/           lexer.test.js, gramatica.test.js, parser.test.js, simbolos.test.js
 web/            interfaz (index.html, app.js, estilos.css)
 docs/           documentación generada desde el código
 ejemplos/       pieza.compas
@@ -93,9 +96,19 @@ Decisión: la tabla solo **registra**; no lanza errores. Que un patrón repetido
 
 Funciones del analizador según la actividad: tokens → árbol (hecho), tabla de símbolos (hecho), reporte de errores (hecho), chequeo de tipos (por casilla, lo impone la gramática; lo demás es semántico) y código intermedio (etapa posterior).
 
+## Interfaz web
+
+`npm run web` y abrir <http://localhost:3000/web/>. Usa los mismos módulos de `src/` que la consola, así que lo que se ve ahí es exactamente lo que hace el compilador.
+
+- **Editor** con resaltado por tipo de token, números de línea y subrayado de los errores léxicos y sintácticos. `Tab` / `Shift+Tab` sangran o quitan sangría (también varias líneas seleccionadas); `Esc` y luego `Tab` sale del editor.
+- **Barra de estado**: indica si el programa es válido o cuántos errores tiene, muestra el primero (clic para ir a él) y la línea y columna del cursor.
+- **Archivos**: *Abrir* (`Ctrl+O`) o arrastrar un `.compas` sobre el editor; *Guardar* (`Ctrl+S`) lo descarga. El código se guarda solo en el navegador y se recupera al volver a abrir la página.
+- **Pestañas** (navegables con las flechas del teclado): *Tokens*, *Sintaxis* (entrada del parser y árbol), *Símbolos*, *Gramática* (producciones, FIRST/FOLLOW y tabla M calculadas en vivo), *Errores* y *Autómata* (tabla de transición). Clic en cualquier fila, nodo o error para seleccionarlo en el código.
+- **Tema claro/oscuro**: sigue al sistema; el botón ◐ lo cambia y se recuerda.
+
 ## Pruebas
 
-`npm test` ejecuta 84 pruebas (cobertura de líneas ~99.6 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación y dos *fuzz* de 1000 entradas rotas al azar.
+`npm test` ejecuta 92 pruebas (cobertura de líneas ~99.6 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, la tabla de símbolos, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación y dos *fuzz* de 1000 entradas rotas al azar.
 
 ## Límites conocidos y decisiones abiertas
 
