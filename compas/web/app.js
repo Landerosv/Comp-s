@@ -3,6 +3,7 @@ import { analizar as analizarTodo, describirSimbolo } from '../src/index.js';
 import { GRAMATICA } from '../src/gramatica.js';
 import { analizarGramatica, EPS } from '../src/ll1.js';
 import { T } from '../src/tokens.js';
+import { crearVistaAutomata } from './automata.js';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -20,7 +21,10 @@ const contenedorArbol = $('arbol');
 const estadoSintaxis = $('sintaxis-estado');
 
 // Pinta el texto usando los tokens del lexer; los huecos son espacios o comentarios.
+let rangoAuto = null;                  // lexema que se está trazando en la pestaña Autómata
+let ultimoPintado = null;
 function pintar(texto, tokens, marcas) {
+  ultimoPintado = [texto, tokens, marcas];
   const frag = document.createDocumentFragment();
   const poner = (t, clase) => {
     if (!t) return;
@@ -30,7 +34,15 @@ function pintar(texto, tokens, marcas) {
     s.textContent = t;                 // textContent: nunca se interpreta como HTML
     frag.append(s);
   };
-  function hueco(s) {
+  function hueco(s, base) {
+    // Un espacio o comentario que se está trazando en el Autómata también se resalta.
+    if (rangoAuto && rangoAuto.inicio >= base && rangoAuto.fin <= base + s.length && rangoAuto.fin > rangoAuto.inicio) {
+      const a = rangoAuto.inicio - base, b = rangoAuto.fin - base;
+      hueco(s.slice(0, a), -Infinity);
+      poner(s.slice(a, b), s.slice(a, a + 2) === '//' ? 'h-com h-auto' : 'h-auto');
+      hueco(s.slice(b), -Infinity);
+      return;
+    }
     while (s) {
       const i = s.indexOf('//');
       if (i === -1) { poner(s); return; }
@@ -44,11 +56,12 @@ function pintar(texto, tokens, marcas) {
   let pos = 0;
   for (const t of tokens) {
     if (t.tipo === 'TK_FNA') break;
-    hueco(texto.slice(pos, t.inicio));
-    poner(t.lexema, 'h-' + categoria(t.tipo) + (marcas.has(t.inicio) ? ' h-sint' : ''));
+    hueco(texto.slice(pos, t.inicio), pos);
+    poner(t.lexema, 'h-' + categoria(t.tipo) + (marcas.has(t.inicio) ? ' h-sint' : '')
+      + (rangoAuto && rangoAuto.inicio === t.inicio ? ' h-auto' : ''));
     pos = t.fin;
   }
-  hueco(texto.slice(pos));
+  hueco(texto.slice(pos), pos);
   frag.append('\n');                   // un <pre> ignora el último salto de línea; este mantiene la altura igual
   resaltado.replaceChildren(frag);
 }
@@ -208,6 +221,22 @@ function mostrarSimbolos(tabla) {
     ? `${k} símbolo${k === 1 ? '' : 's'} en la tabla.` : 'La tabla está vacía: el programa no declara nada.';
 }
 
+// ---- Autómata: el lexema que se traza se resalta en el editor (sin quitarle el foco a la pestaña) ----
+const vistaAutomata = crearVistaAutomata({
+  onResaltar(t) {
+    const nuevo = t ? { inicio: t.inicio, fin: t.fin } : null;
+    if (nuevo?.inicio === rangoAuto?.inicio && nuevo?.fin === rangoAuto?.fin) return;
+    rangoAuto = nuevo;
+    if (ultimoPintado) pintar(...ultimoPintado);
+    if (!t || document.activeElement === editor) return;
+    const y = (editor.value.slice(0, t.inicio).split('\n').length - 1) * ALTO_LINEA;
+    if (y < editor.scrollTop || y > editor.scrollTop + editor.clientHeight - 2 * ALTO_LINEA) {
+      editor.scrollTop = Math.max(0, y - editor.clientHeight / 3);
+      editor.dispatchEvent(new Event('scroll'));
+    }
+  },
+});
+
 function analizar() {
   numerarLineas();
   const r = analizarTodo(editor.value);
@@ -268,6 +297,8 @@ function analizar() {
     estadoSintaxis.textContent = 'No se pudo construir el árbol.';
   }
 
+  vistaAutomata.actualizar(editor.value);
+  if (!$('panel-automata').hidden) vistaAutomata.mostrar();
   mostrarEntradaParser(tokens);
   mostrarSimbolos(r.tablaSimbolos);
 
@@ -308,7 +339,11 @@ function actualizarCursor() {
   const sel = editor.selectionEnd - editor.selectionStart;
   $('estado-cursor').textContent = `Lín ${antes.length}, Col ${antes.at(-1).length + 1}` + (sel ? ` (${sel} sel.)` : '');
 }
-document.addEventListener('selectionchange', () => { if (document.activeElement === editor) actualizarCursor(); });
+document.addEventListener('selectionchange', () => {
+  if (document.activeElement !== editor) return;
+  actualizarCursor();
+  if (!$('panel-automata').hidden) vistaAutomata.seguirCursor(editor.selectionStart);
+});
 $('estado-analisis').addEventListener('click', () => activar($('tab-errores')));
 $('estado-mensaje').addEventListener('click', () => { if (primerError) seleccionar(primerError); });
 
@@ -420,7 +455,8 @@ function activar(boton) {
   });
   boton.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   paneles.forEach((p) => { p.hidden = p.id !== boton.getAttribute('aria-controls'); });
-  if (boton.id === 'tab-automata') cargarAutomata();
+  if (boton.id === 'tab-automata') { cargarAutomata(); vistaAutomata.mostrar(); }
+  else vistaAutomata.ocultar();
   if (boton.id === 'tab-gramatica') cargarGramatica();
 }
 pestanas.forEach((b, i) => {

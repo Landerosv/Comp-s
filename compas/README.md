@@ -30,7 +30,7 @@ Requiere Node 18 o superior.
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Corre las 92 pruebas automáticas (`node --test`). |
+| `npm test` | Corre las 97 pruebas automáticas (`node --test`). |
 | `npm run web` | Abre la interfaz en <http://localhost:3000/web/> (hace falta el servidor: los módulos ES no cargan con doble clic). |
 | `node demo.mjs [archivo]` | Imprime los tokens de un archivo (por defecto `ejemplos/pieza.compas`). |
 | `npm run arbol -- [archivo]` | Imprime los errores y el árbol sintáctico. |
@@ -59,14 +59,15 @@ src/
   clases.js     clases de carácter ([0-9], [a-z]...) sin RegExp
   automata.js   estados, estados de aceptación y función de transición δ
   lexer.js      algoritmo: maximal munch, retroceso, línea/columna, errores
+  traza.js      recorrido del AFD por lexema (estados, retroceso) y numeración q0..q20 del diagrama
   gramatica.js  la gramática de Compás como datos (única fuente de verdad)
   ll1.js        anulables, FIRST, FOLLOW, tabla M[A,a] y verificación LL(1)
   parser.js     descenso recursivo, árbol con atributos, recuperación de errores
   simbolos.js   tabla de símbolos construida a partir del árbol
   arbol.js      árbol a texto (consola)
   index.js      tokenizar(), analizarSintactico() y analizar() (los dos juntos)
-test/           lexer.test.js, gramatica.test.js, parser.test.js, simbolos.test.js
-web/            interfaz (index.html, app.js, estilos.css)
+test/           lexer.test.js, gramatica.test.js, parser.test.js, simbolos.test.js, traza.test.js
+web/            interfaz (index.html, app.js, automata.js, estilos.css, logo.svg)
 docs/           documentación generada desde el código
 ejemplos/       pieza.compas
 ```
@@ -104,11 +105,12 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 - **Barra de estado**: indica si el programa es válido o cuántos errores tiene, muestra el primero (clic para ir a él) y la línea y columna del cursor.
 - **Archivos**: *Abrir* (`Ctrl+O`) o arrastrar un `.compas` sobre el editor; *Guardar* (`Ctrl+S`) lo descarga. El código se guarda solo en el navegador y se recupera al volver a abrir la página.
 - **Pestañas** (navegables con las flechas del teclado): *Tokens*, *Sintaxis* (entrada del parser y árbol), *Símbolos*, *Gramática* (producciones, FIRST/FOLLOW y tabla M calculadas en vivo), *Errores* y *Autómata* (tabla de transición). Clic en cualquier fila, nodo o error para seleccionarlo en el código.
+- **Autómata**: dibuja el AFD léxico completo (q0 a q20) y muestra el recorrido de cada lexema del código: los estados que visita, el estado que lo acepta y, si leyó caracteres de más, el retroceso (línea punteada naranja) y el estado donde se atoró. Debajo aparece la traza paso a paso (estado, carácter, siguiente estado). Con *Todo el código* el grosor de cada transición indica cuántas veces se usó. *▶ Reproducir* anima la lectura carácter por carácter y pasa al siguiente lexema; *Seguir el cursor* traza el lexema donde está el cursor; *Ampliar* muestra el diagrama en pantalla completa. La traza sale de `src/traza.js`, que usa la misma función δ que el lexer (las pruebas verifican que coinciden token por token y que las aristas dibujadas son exactamente las de δ).
 - **Tema claro/oscuro**: sigue al sistema; el botón ◐ lo cambia y se recuerda.
 
 ## Pruebas
 
-`npm test` ejecuta 92 pruebas (cobertura de líneas ~99.6 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, la tabla de símbolos, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación y dos *fuzz* de 1000 entradas rotas al azar.
+`npm test` ejecuta 97 pruebas (cobertura de líneas ~99.6 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, la tabla de símbolos, la traza del autómata, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación y dos *fuzz* de 1000 entradas rotas al azar.
 
 ## Límites conocidos y decisiones abiertas
 

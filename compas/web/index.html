@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Compás – Analizador léxico y sintáctico</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
   <header>
-    <h1><span class="logo" aria-hidden="true">𝄞</span> Compás <span class="sub">analizador léxico y sintáctico</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="" width="34" height="34"><span class="marca">Com<span class="marca-pas">pás</span></span> <span class="sub">analizador léxico y sintáctico</span></h1>
     <div class="acciones">
       <button id="btn-abrir" type="button" title="Abrir un archivo .compas (Ctrl+O)">Abrir</button>
       <button id="btn-guardar" type="button" title="Descargar el código como .compas (Ctrl+S)">Guardar</button>
@@ -104,8 +105,35 @@
       </div>
 
       <div id="panel-automata" role="tabpanel" aria-labelledby="tab-automata" hidden>
-        <p id="automata-estado" class="ayuda">Cargando…</p>
-        <div class="tabla-caja"><table id="tabla-automata"></table></div>
+        <div class="auto-controles">
+          <label class="auto-elegir">Lexema
+            <select id="auto-lexema" aria-label="Lexema a trazar"></select>
+          </label>
+          <span class="acciones">
+            <button id="auto-anterior" type="button" title="Lexema anterior" aria-label="Lexema anterior">◀</button>
+            <button id="auto-reproducir" type="button" title="Ver cómo el autómata lee cada carácter">▶ Reproducir</button>
+            <button id="auto-siguiente" type="button" title="Lexema siguiente" aria-label="Lexema siguiente">▶▶</button>
+          </span>
+          <label class="auto-check"><input id="auto-cursor" type="checkbox" checked> Seguir el cursor</label>
+        </div>
+        <p id="auto-resumen" class="auto-resumen"></p>
+        <div class="auto-diagrama">
+          <button id="auto-ampliar" type="button" class="auto-ampliar" aria-pressed="false" title="Ver el diagrama en grande (Esc para cerrar)">⛶ Ampliar</button>
+          <svg id="auto-svg" role="img" aria-label="Diagrama del autómata finito determinista"></svg>
+        </div>
+        <div class="auto-leyenda">
+          <span><i class="ley ley-usada"></i>recorrido</span>
+          <span><i class="ley ley-retroceso"></i>leído de más (retroceso)</span>
+          <span><i class="ley-circ ley-acepta"></i>estado de aceptación</span>
+          <span><i class="ley-circ ley-final"></i>token reconocido</span>
+          <span><i class="ley-circ ley-atasco"></i>sin transición</span>
+        </div>
+        <div class="tabla-caja auto-pasos"><table id="auto-pasos"></table></div>
+        <details class="auto-tabla">
+          <summary>Tabla de transición completa</summary>
+          <p id="automata-estado" class="ayuda">Cargando…</p>
+          <div class="tabla-caja"><table id="tabla-automata"></table></div>
+        </details>
       </div>
     </section>
   </main>

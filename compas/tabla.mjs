@@ -2,20 +2,12 @@
 // con la numeración q0..q20 del AFD 9 (combinado) del equipo.
 // Uso: node tabla.mjs   ->  escribe docs/tabla_transicion.md
 import { writeFileSync } from 'node:fs';
-import { E, ACEPTACION, transicion } from './src/automata.js';
+import { ACEPTACION, transicion } from './src/automata.js';
+import { Q, ETIQUETA_Q } from './src/traza.js';
 
-// Estado del código -> número q del diagrama. Los 10 símbolos simples son q20.
-const Q = {
-  INICIO: 0, ID: 1, NOTA_L: 2, NOTA_ALT: 3, NOTA_FIN: 4, ENTERO: 5, FRAC_SL: 6, FRAC_DEN: 7,
-  TEMPO_PT: 8, TEMPO_DEC: 9, TEMPO_B: 10, TEMPO_P: 11, TEMPO_FIN: 12, CAD: 13, CAD_FIN: 14,
-  MENOS: 15, FLECHA: 16, BARRA: 17, COMENT: 18, ESPACIO: 19,
-  OP_MAS: 20, OP_ASIGNA: 20, OP_MENOR: 20, OP_MAYOR: 20, DEL_LLAVE_ABRE: 20, DEL_LLAVE_CIERRA: 20,
-  DEL_PAREN_ABRE: 20, DEL_PAREN_CIERRA: 20, DEL_COMA: 20, DEL_PUNTO_COMA: 20,
-};
+// Numeración q0..q20 y etiquetas: compartidas con la interfaz (src/traza.js).
 const ESTADO_DE_Q = Object.fromEntries(Object.entries(Q).reverse().map(([e, q]) => [q, e])); // representante
-const ETIQUETA = { 1: 'ID / PR', 4: 'LIT_NOTA', 5: 'LIT_ENTERO', 7: 'LIT_FRACCION', 12: 'LIT_TEMPO',
-  14: 'LIT_CADENA', 15: 'OP_MENOS', 16: 'OP_FLECHA', 18: 'AUX_COMENTARIO', 19: 'AUX_ESPACIO',
-  20: 'OP / DEL (1 car.)' };
+const ETIQUETA = ETIQUETA_Q;
 
 const rango = (a, b) => { const r = []; for (let c = a.charCodeAt(0); c <= b.charCodeAt(0); c++) r.push(String.fromCharCode(c)); return r; };
 // Columnas = clases de entrada que NUNCA se separan en ningún estado.
