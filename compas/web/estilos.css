@@ -14,7 +14,12 @@
 body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.45 system-ui, sans-serif; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
   padding: 14px 20px; border-bottom: 1px solid var(--borde); }
-h1 { margin: 0; font-size: 20px; }
+h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+.logo { width: 36px; height: 36px; border-radius: 8px; }
+.marca { font-weight: inherit; }
+.marca i { font-style: normal; color: #1f9dd7;
+  background: linear-gradient(90deg, #318bd9, #1f9dd7); -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; }
 h1 span { color: var(--suave); font-weight: 400; font-size: 15px; margin-left: 6px; }
 h2 { margin: 0 0 10px; font-size: 15px; }
 h3 { margin: 0 0 6px; font-size: 13px; color: var(--err); }
