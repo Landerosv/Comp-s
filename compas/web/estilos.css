@@ -109,3 +109,28 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--fondo); p
 #tabla-simbolos td.aviso { color: #b45309; font-weight: 600; }
 #sin-definir-caja h3 { font-size: 14px; margin: 12px 0 4px; }
 #sin-definir li { cursor: pointer; }
+
+/* Árbol dibujado */
+.vistas { display: inline-flex; margin-right: 6px; }
+.vistas button { border-radius: 0; }
+.vistas button:first-child { border-radius: 6px 0 0 6px; }
+.vistas button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.vistas button.activa { background: var(--sel); border-color: var(--op); color: var(--texto); font-weight: 600; }
+.dibujo { background: var(--panel); }
+.svg-arbol { display: block; font: 12px ui-monospace, Consolas, monospace; }
+.svg-arbol .arista { fill: none; stroke: var(--borde); stroke-width: 1.5; }
+.d-nodo { cursor: pointer; --c: var(--suave); outline: none; }
+.d-nodo rect { fill: var(--panel); stroke: var(--c); stroke-width: 1.5; }
+.d-nodo:hover rect, .d-nodo:focus-visible rect { fill: var(--sel); }
+.d-nodo.sel rect { stroke-width: 3; fill: var(--sel); }
+.d-nodo .d-tipo { fill: var(--c); font-weight: 700; }
+.d-nodo .d-res { fill: var(--texto); }
+.d-programa { --c: var(--suave); } .d-patron { --c: var(--pr); } .d-pista { --c: var(--id); }
+.d-decl { --c: var(--op); } .d-evento { --c: var(--lit); }
+.d-error { --c: var(--err); } .d-error rect { fill: var(--err-fondo); }
+.d-toggle { cursor: pointer; }
+.d-toggle circle { fill: var(--panel); stroke: var(--suave); stroke-width: 1.5; }
+.d-toggle:hover circle { stroke: var(--op); fill: var(--sel); }
+.d-toggle text { fill: var(--texto); font-size: 11px; font-weight: 700; pointer-events: none; }
+.aviso { color: var(--lit); }
+.vistas.zoom button { min-width: 30px; }
