@@ -30,10 +30,11 @@ Requiere Node 18 o superior.
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Corre las 84 pruebas automáticas (`node --test`). |
+| `npm test` | Corre las 92 pruebas automáticas (`node --test`). |
 | `npm run web` | Abre la interfaz en <http://localhost:3000/web/> (hace falta el servidor: los módulos ES no cargan con doble clic). |
 | `node demo.mjs [archivo]` | Imprime los tokens de un archivo (por defecto `ejemplos/pieza.compas`). |
 | `npm run arbol -- [archivo]` | Imprime los errores y el árbol sintáctico. |
+| `npm run simbolos -- [archivo]` | Imprime la tabla de símbolos (y los `tocar` sin definir). |
 | `npm run tabla` | Regenera `docs/tabla_transicion.md` (tabla y diagrama del AFD) desde `src/automata.js`. |
 | `npm run gramatica` | Regenera `docs/gramatica.md` (producciones, FIRST/FOLLOW, tabla M, AFD por regla). Falla si la gramática deja de ser LL(1). |
 
@@ -60,9 +61,10 @@ src/
   gramatica.js  la gramática de Compás como datos (única fuente de verdad)
   ll1.js        anulables, FIRST, FOLLOW, tabla M[A,a] y verificación LL(1)
   parser.js     descenso recursivo, árbol con atributos, recuperación de errores
+  simbolos.js   tabla de símbolos (se construye a partir del árbol)
   arbol.js      árbol a texto (consola)
-  index.js      tokenizar(), analizarSintactico() y analizar() (los dos juntos)
-test/           lexer.test.js, gramatica.test.js, parser.test.js
+  index.js      tokenizar(), analizarSintactico() y analizar() (léxico + sintáctico + símbolos)
+test/           lexer.test.js, gramatica.test.js, parser.test.js, simbolos.test.js
 web/            interfaz (index.html, app.js, estilos.css)
 docs/           documentación generada desde el código
 ejemplos/       pieza.compas
@@ -95,7 +97,7 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 
 ## Pruebas
 
-`npm test` ejecuta 84 pruebas (cobertura de líneas ~99.6 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación y dos *fuzz* de 1000 entradas rotas al azar.
+`npm test` ejecuta 92 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar y la tabla de símbolos (usos, repeticiones anidadas, redeclarados y sin definir).
 
 ## Límites conocidos y decisiones abiertas
 
