@@ -68,7 +68,7 @@ src/
   arbol.js      árbol a texto (consola)
   index.js      tokenizar(), analizarSintactico() y analizar() (léxico + sintáctico + símbolos)
 test/           lexer.test.js, gramatica.test.js, parser.test.js, simbolos.test.js, dibujo.test.js, traza.test.js
-web/            interfaz (index.html, app.js, automata.js, estilos.css, logo.svg)
+web/            interfaz (index.html, app.js, automata.js, estilos.css, logo.png, favicon.png)
 docs/           documentación generada desde el código
 ejemplos/       pieza.compas
 ```
