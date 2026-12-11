@@ -68,12 +68,23 @@
         <div class="barra-arbol">
           <p id="sintaxis-estado" class="ayuda"></p>
           <span class="acciones">
+            <span class="vistas zoom" role="group" aria-label="Zoom del dibujo">
+              <button id="zoom-menos" type="button" title="Alejar">−</button>
+              <button id="zoom-ajustar" type="button" title="Ajustar al ancho del panel">Ajustar</button>
+              <button id="zoom-mas" type="button" title="Acercar">+</button>
+            </span>
+            <span class="vistas" role="group" aria-label="Vista del árbol">
+              <button id="vista-dibujo" type="button" class="activa" aria-pressed="true">Dibujo</button>
+              <button id="vista-lista" type="button" aria-pressed="false">Lista</button>
+            </span>
             <button id="btn-expandir" type="button">Expandir todo</button>
             <button id="btn-contraer" type="button">Contraer todo</button>
           </span>
         </div>
-        <div id="arbol" class="tabla-caja arbol"></div>
-        <p class="ayuda">Haz clic en un nodo para seleccionar su texto en el código.</p>
+        <p id="aviso-dibujo" class="ayuda aviso" hidden></p>
+        <div id="dibujo" class="tabla-caja dibujo"></div>
+        <div id="arbol" class="tabla-caja arbol" hidden></div>
+        <p class="ayuda">Clic en un nodo: selecciona su texto en el código. Clic en el círculo bajo un nodo: oculta o muestra su subárbol.</p>
       </div>
 
       <div id="panel-simbolos" role="tabpanel" aria-labelledby="tab-simbolos" hidden>

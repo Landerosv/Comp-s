@@ -1,6 +1,7 @@
 // Interfaz web de Compás (léxico + sintáctico). Usa los mismos módulos que la línea de comandos.
 import { analizar as analizarTodo, describirSimbolo } from '../src/index.js';
 import { GRAMATICA } from '../src/gramatica.js';
+import { distribuirArbol, contarVisibles, MAX_NODOS_DIBUJO } from '../src/dibujo.js';
 import { analizarGramatica, EPS } from '../src/ll1.js';
 import { T } from '../src/tokens.js';
 import { crearVistaAutomata } from './automata.js';
@@ -152,6 +153,100 @@ function nodoDOM(n) {
   if (esError) el.classList.add('nodo-error');
   return el;
 }
+// ---- Árbol dibujado (SVG) ----
+const SVG = 'http://www.w3.org/2000/svg';
+let ultimoArbol = null;
+let vista = 'dibujo';
+const colapsados = new Set();           // rutas de nodos con el subárbol oculto
+let rutaSeleccionada = null;
+
+function el(nombre, attrs = {}, texto) {
+  const e = document.createElementNS(SVG, nombre);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (texto !== undefined) e.textContent = texto;     // textContent: el texto del programa nunca es HTML
+  return e;
+}
+
+let zoom = null;                         // null = automático (ajusta al ancho del panel, entre 55 % y 100 %)
+let factorActual = 1;
+let centrarRaiz = true;                  // la próxima vez que se dibuje, centrar la vista en la raíz
+let geometria = { raizX: 0 };
+
+function svgArbol(arbol) {
+  const d = distribuirArbol(arbol, colapsados);
+  const margen = 12;
+  const W = d.ancho + 2 * margen, H = d.alto + 2 * margen + 16;
+  factorActual = zoom ?? Math.min(1, Math.max(0.55, ($('dibujo').clientWidth - 2) / W));
+  geometria = { raizX: d.nodos[0].x + d.nodos[0].w / 2 + margen };
+  const svg = el('svg', { width: W * factorActual, height: H * factorActual, viewBox: `0 0 ${W} ${H}`,
+                          class: 'svg-arbol', role: 'img', 'aria-label': 'Árbol sintáctico' });
+  const g = el('g', { transform: `translate(${margen},${margen})` });
+  svg.append(g);
+  for (const e of d.aristas) {
+    const x1 = e.de.x + e.de.w / 2, y1 = e.de.y + e.de.h, x2 = e.a.x + e.a.w / 2, y2 = e.a.y;
+    const my = (y1 + y2) / 2;
+    g.append(el('path', { class: 'arista', d: `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}` }));
+  }
+  for (const c of d.nodos) {
+    const n = c.nodo;
+    const grupo = el('g', { class: `d-nodo d-${c.familia}${c.ruta === rutaSeleccionada ? ' sel' : ''}`,
+                            transform: `translate(${c.x},${c.y})`, tabindex: '0' });
+    grupo.append(el('title', {}, `${n.tipo} [${n.linea}:${n.columna}]`));
+    grupo.append(el('rect', { width: c.w, height: c.h, rx: 7 }));
+    grupo.append(el('text', { class: 'd-tipo', x: c.w / 2, y: 18, 'text-anchor': 'middle' }, c.l1));
+    grupo.append(el('text', { class: 'd-res', x: c.w / 2, y: 34, 'text-anchor': 'middle' }, c.l2));
+    grupo.addEventListener('click', () => {
+      rutaSeleccionada = c.ruta;
+      svg.querySelectorAll('.d-nodo.sel').forEach((x) => x.classList.remove('sel'));
+      grupo.classList.add('sel');
+      seleccionar(n);
+    });
+    g.append(grupo);
+    if (c.colapsable) {                                  // círculo bajo el cuadro: −  (oculta)  /  +N (muestra)
+      const t = el('g', { class: 'd-toggle', transform: `translate(${c.x + c.w / 2},${c.y + c.h + 14})` });
+      t.append(el('title', {}, c.colapsado ? `Mostrar ${c.ocultos} nodos` : 'Ocultar subárbol'));
+      t.append(el('circle', { r: c.colapsado ? 13 : 9 }));
+      t.append(el('text', { y: 4, 'text-anchor': 'middle' }, c.colapsado ? `+${c.ocultos}` : '−'));
+      t.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (c.colapsado) colapsados.delete(c.ruta); else colapsados.add(c.ruta);
+        pintarArbol();
+      });
+      g.append(t);
+    }
+  }
+  return svg;
+}
+
+// Muestra el árbol en la vista elegida; si es demasiado grande para SVG, cae a la lista.
+function pintarArbol() {
+  const arbol = ultimoArbol;
+  $('vista-dibujo').classList.toggle('activa', vista === 'dibujo');
+  $('vista-lista').classList.toggle('activa', vista === 'lista');
+  $('vista-dibujo').setAttribute('aria-pressed', String(vista === 'dibujo'));
+  $('vista-lista').setAttribute('aria-pressed', String(vista === 'lista'));
+  const demasiado = vista === 'dibujo' && arbol && contarVisibles(arbol, colapsados) > MAX_NODOS_DIBUJO;
+  const dibujar = vista === 'dibujo' && arbol && !demasiado;
+  const caja = $('dibujo');
+  const scrollPrevio = [caja.scrollLeft, caja.scrollTop];
+  caja.hidden = !dibujar;
+  contenedorArbol.hidden = dibujar;
+  caja.replaceChildren();
+  contenedorArbol.replaceChildren();
+  const aviso = $('aviso-dibujo');
+  aviso.hidden = !demasiado;
+  aviso.textContent = demasiado
+    ? `El árbol tiene más de ${MAX_NODOS_DIBUJO} nodos: se muestra como lista porque dibujarlo sería muy lento. Con «Contraer todo» o con los círculos puedes ocultar partes hasta que quepa.` : '';
+  if (!arbol) return;
+  if (dibujar) {
+    const [izq, arr] = scrollPrevio;
+    caja.append(svgArbol(arbol));
+    caja.scrollTop = arr;
+    caja.scrollLeft = centrarRaiz ? Math.max(0, geometria.raizX * factorActual - caja.clientWidth / 2) : izq;
+    centrarRaiz = false;
+  } else contenedorArbol.append(nodoDOM(arbol));
+}
+
 const contarNodosError = (n) => (n.tipo === 'Error' ? 1 : 0) + n.hijos.reduce((a, h) => a + contarNodosError(h), 0);
 
 function celda(texto, clase) {
@@ -286,9 +381,9 @@ function analizar() {
   contErrores.textContent = total || '';
 
   // Árbol sintáctico
-  contenedorArbol.replaceChildren();
+  ultimoArbol = arbol;
+  pintarArbol();
   if (arbol) {
-    contenedorArbol.append(nodoDOM(arbol));
     const nErr = contarNodosError(arbol);
     estadoSintaxis.textContent = completo
       ? `Árbol completo: ${arbol.hijos.length} declaraciones, sin errores sintácticos.`
@@ -387,6 +482,7 @@ const nombreArchivo = $('nombre-archivo');
 function cargarTexto(texto, nombre) {
   editor.value = texto.replace(/^\uFEFF/, '');    // quita el BOM si el archivo lo trae
   nombreArchivo.textContent = nombre ?? '';
+  colapsados.clear(); rutaSeleccionada = null; centrarRaiz = true;   // el árbol dibujado empieza de cero
   editor.dispatchEvent(new Event('input'));
   editor.setSelectionRange(0, 0);
   editor.scrollTop = 0;
@@ -474,8 +570,25 @@ pestanas.forEach((b, i) => {
   });
 });
 
-$('btn-expandir').addEventListener('click', () => contenedorArbol.querySelectorAll('details').forEach((d) => { d.open = true; }));
-$('btn-contraer').addEventListener('click', () => contenedorArbol.querySelectorAll('details').forEach((d, i) => { d.open = i === 0; }));
+$('btn-expandir').addEventListener('click', () => {
+  colapsados.clear();
+  contenedorArbol.querySelectorAll('details').forEach((d) => { d.open = true; });
+  pintarArbol();
+});
+$('btn-contraer').addEventListener('click', () => {
+  colapsados.clear();
+  // se ocultan los hijos de cada declaración: quedan la raíz y las declaraciones
+  (ultimoArbol?.hijos ?? []).forEach((h, i) => { if (h.hijos.length) colapsados.add(String(i)); });
+  contenedorArbol.querySelectorAll('details').forEach((d, i) => { d.open = i === 0; });
+  pintarArbol();
+});
+for (const [id, v] of [['vista-dibujo', 'dibujo'], ['vista-lista', 'lista']]) {
+  $(id).addEventListener('click', () => { vista = v; centrarRaiz = true; pintarArbol(); });
+}
+const cambiarZoom = (nuevo) => { zoom = nuevo; centrarRaiz = true; pintarArbol(); };
+$('zoom-menos').addEventListener('click', () => cambiarZoom(Math.max(0.3, factorActual - 0.15)));
+$('zoom-mas').addEventListener('click', () => cambiarZoom(Math.min(2, factorActual + 0.15)));
+$('zoom-ajustar').addEventListener('click', () => cambiarZoom(null));
 
 // ---- Gramática: producciones, FIRST/FOLLOW y tabla predictiva M (calculadas en vivo) ----
 let gramaticaLista = false;

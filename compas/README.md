@@ -30,11 +30,11 @@ Requiere Node 18 o superior.
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Corre las 97 pruebas automáticas (`node --test`). |
+| `npm test` | Corre las 107 pruebas automáticas (`node --test`). |
 | `npm run web` | Abre la interfaz en <http://localhost:3000/web/> (hace falta el servidor: los módulos ES no cargan con doble clic). |
 | `node demo.mjs [archivo]` | Imprime los tokens de un archivo (por defecto `ejemplos/pieza.compas`). |
 | `npm run arbol -- [archivo]` | Imprime los errores y el árbol sintáctico. |
-| `npm run simbolos -- [archivo]` | Imprime la tabla de símbolos. |
+| `npm run simbolos -- [archivo]` | Imprime la tabla de símbolos (y los `tocar` sin definir). |
 | `npm run tabla` | Regenera `docs/tabla_transicion.md` (tabla y diagrama del AFD) desde `src/automata.js`. |
 | `npm run gramatica` | Regenera `docs/gramatica.md` (producciones, FIRST/FOLLOW, tabla M, AFD por regla). Falla si la gramática deja de ser LL(1). |
 
@@ -63,10 +63,11 @@ src/
   gramatica.js  la gramática de Compás como datos (única fuente de verdad)
   ll1.js        anulables, FIRST, FOLLOW, tabla M[A,a] y verificación LL(1)
   parser.js     descenso recursivo, árbol con atributos, recuperación de errores
-  simbolos.js   tabla de símbolos construida a partir del árbol
+  simbolos.js   tabla de símbolos (se construye a partir del árbol)
+  dibujo.js     distribución del árbol para dibujarlo (cuadros y líneas con coordenadas)
   arbol.js      árbol a texto (consola)
-  index.js      tokenizar(), analizarSintactico() y analizar() (los dos juntos)
-test/           lexer.test.js, gramatica.test.js, parser.test.js, simbolos.test.js, traza.test.js
+  index.js      tokenizar(), analizarSintactico() y analizar() (léxico + sintáctico + símbolos)
+test/           lexer.test.js, gramatica.test.js, parser.test.js, simbolos.test.js, dibujo.test.js, traza.test.js
 web/            interfaz (index.html, app.js, automata.js, estilos.css, logo.svg)
 docs/           documentación generada desde el código
 ejemplos/       pieza.compas
@@ -89,6 +90,12 @@ ejemplos/       pieza.compas
 - **Recuperación en modo pánico**: si una sentencia falla, se registra el error, se descartan tokens hasta un `;` (o el `}` que cierra el bloque) y se sigue, de modo que se reportan varios errores en una sola pasada. Lo descartado queda como nodo `Error`. Una declaración nueva (`patron`, `pista`, `compas`) dentro de un bloque indica que faltó un `}`.
 - **Sin errores en cascada**: el parser no ve los `AUX_ERROR` del lexer, y un error en la misma posición que el anterior no se vuelve a reportar.
 
+## Árbol dibujado
+
+La pestaña *Sintaxis* dibuja el árbol como diagrama SVG (vista *Dibujo*) o como lista plegable (vista *Lista*). `src/dibujo.js` calcula las posiciones sin tocar el DOM (por eso se puede probar): el ancho de un subárbol es el mayor entre su cuadro y la suma de sus hijos, los hijos se reparten de izquierda a derecha y el padre se centra entre el primer y el último hijo. Cada nodo es un cuadro con su tipo y un resumen (`C4 1/4`, `suave < forte`, `×4`…), coloreado por familia; los nodos `Error` salen en rojo. Clic en un nodo selecciona su texto en el código; el círculo bajo un nodo oculta o muestra su subárbol; hay zoom (−, Ajustar, +). Se redibuja en cada cambio del editor.
+
+Límite: con más de 1500 cuadros visibles se muestra la lista (dibujarlos haría lenta la página); con *Contraer todo* o los círculos se reduce lo visible.
+
 ## Tabla de símbolos
 
 `src/simbolos.js` construye la tabla justo después del parser, recorriendo su árbol (`analizar()` la devuelve como `tablaSimbolos`). Por cada tempo, compás, patrón y pista guarda dónde se declaró (puede ser más de una vez), su contenido (notas, silencios, cambios de dinámica, patrones que toca una pista) y sus usos (`tocar`), con la transposición y cuántas veces se repite (producto de los `repetir` que lo envuelven). Los `tocar` de patrones inexistentes van a `sinDefinir`.
@@ -110,7 +117,7 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 
 ## Pruebas
 
-`npm test` ejecuta 97 pruebas (cobertura de líneas ~99.6 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, la tabla de símbolos, la traza del autómata, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación y dos *fuzz* de 1000 entradas rotas al azar.
+`npm test` ejecuta 107 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar, la traza del autómata, la tabla de símbolos (usos, repeticiones anidadas, redeclarados y sin definir) y la distribución del árbol dibujado (sin solapes, padre centrado, colapsar).
 
 ## Límites conocidos y decisiones abiertas
 
