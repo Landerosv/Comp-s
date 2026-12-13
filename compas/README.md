@@ -30,7 +30,7 @@ Requiere Node 18 o superior.
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Corre las 107 pruebas automáticas (`node --test`). |
+| `npm test` | Corre las 109 pruebas automáticas (`node --test`). |
 | `npm run web` | Abre la interfaz en <http://localhost:3000/web/> (hace falta el servidor: los módulos ES no cargan con doble clic). |
 | `node demo.mjs [archivo]` | Imprime los tokens de un archivo (por defecto `ejemplos/pieza.compas`). |
 | `npm run arbol -- [archivo]` | Imprime los errores y el árbol sintáctico. |
@@ -98,9 +98,23 @@ Límite: con más de 1500 cuadros visibles se muestra la lista (dibujarlos harí
 
 ## Tabla de símbolos
 
-`src/simbolos.js` construye la tabla justo después del parser, recorriendo su árbol (`analizar()` la devuelve como `tablaSimbolos`). Por cada tempo, compás, patrón y pista guarda dónde se declaró (puede ser más de una vez), su contenido (notas, silencios, cambios de dinámica, patrones que toca una pista) y sus usos (`tocar`), con la transposición y cuántas veces se repite (producto de los `repetir` que lo envuelven). Los `tocar` de patrones inexistentes van a `sinDefinir`.
+`src/simbolos.js` construye la tabla justo después del parser, recorriendo su árbol (`analizar()` la devuelve como `tablaSimbolos`): es el resultado del sintáctico y la entrada del semántico. Guarda cada nombre del programa con sus atributos. Con `ejemplos/pieza.compas` (`npm run simbolos`):
 
-Decisión: la tabla solo **registra**; no lanza errores. Que un patrón repetido o no definido sea error es del análisis semántico, que leerá esta tabla. Se ve con `npm run simbolos` o en la pestaña *Símbolos*; la pestaña *Sintaxis* muestra además la entrada del parser (tokens sin AUX_ERROR).
+```
+#  NOMBRE   TIPO         VALOR       ÁMBITO       RENGLÓN  COLUMNA
+1  tempo    tempo (bpm)  120         global       2        1
+2  compas   compás       4/4         global       3        1
+3  melodia  patrón       duración 2  global       5        8
+4  final    patrón       duración 1  global       11       8
+5  piano    pista        "Intro"     global       16       7
+6  tempo    tempo (bpm)  120 → 97.5  pista piano  22       5
+```
+
+- **Nombres**: patrones (valor = duración total, en redondas), pistas (valor = título), y `tempo` y `compas`, a los que el programa asigna un valor.
+- **Ámbitos**: el global y uno por cada pista. Un `tempo = ...` dentro de una pista declara un tempo local de esa pista, que oculta al global solo ahí. Los `repetir` no abren ámbito porque no declaran nombres. Si un nombre se asigna varias veces en el mismo ámbito, hay una sola fila y vale la última asignación.
+- **Operaciones**: `insertar` y `buscar(tabla, nombre, ámbito)`, que busca primero en el ámbito indicado y, si no encuentra el nombre, en el global.
+- Además de las filas, la tabla guarda en `atributos` los datos en crudo para el semántico (la duración como fracción, el bpm como número) y en `usos` cada `tocar` con su ámbito, transposición y repeticiones.
+- Decisión: la tabla solo **registra**; no lanza errores. Un nombre declarado dos veces en el mismo ámbito conserva su primera declaración y las demás van a `redeclaraciones`; un `tocar` de un nombre que no está en la tabla va a `sinDefinir`. Que eso sea error lo decide el análisis semántico.
 
 Funciones del analizador según la actividad: tokens → árbol (hecho), tabla de símbolos (hecho), reporte de errores (hecho), chequeo de tipos (por casilla, lo impone la gramática; lo demás es semántico) y código intermedio (etapa posterior).
 
@@ -117,7 +131,7 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 
 ## Pruebas
 
-`npm test` ejecuta 107 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar, la traza del autómata, la tabla de símbolos (usos, repeticiones anidadas, redeclarados y sin definir) y la distribución del árbol dibujado (sin solapes, padre centrado, colapsar).
+`npm test` ejecuta 109 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar, la traza del autómata, la tabla de símbolos (ámbitos y búsqueda local → global, usos, repeticiones anidadas, redeclarados y sin definir) y la distribución del árbol dibujado (sin solapes, padre centrado, colapsar).
 
 ## Límites conocidos y decisiones abiertas
 
@@ -125,5 +139,5 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 - **Los paréntesis** existen como tokens pero la gramática no los usa: si aparecen, el sintáctico los reporta como símbolo inesperado.
 - **`silencio` puede ir dentro de una lista con comas** (`C4 1/4, silencio 1/4;`). Es una ampliación de la gramática; se revierte con dos líneas en `gramatica.js`.
 - **Máximo 200 `repetir` anidados.** El parser es recursivo y sin tope agotaría la pila; pasado el límite se reporta un error normal.
-- **Pendiente del semántico:** patrones no definidos o repetidos, tabla de símbolos, que los patrones sumen compases enteros, dinámicas incoherentes como `forte < suave`.
+- **Pendiente del semántico:** patrones no definidos o repetidos, que los patrones sumen compases enteros, dinámicas incoherentes como `forte < suave`.
 - **RegExp:** `src/` no usa ninguna. Solo `tabla.mjs` tiene una, para dar formato a las etiquetas del diagrama (pendiente confirmar con la maestra si está permitido).

@@ -1,13 +1,17 @@
 // Uso: node simbolos.mjs [archivo]   (por defecto ejemplos/pieza.compas)
 import { readFileSync } from 'node:fs';
-import { analizar, describirSimbolo } from './src/index.js';
+import { analizar } from './src/index.js';
 
 const { tablaSimbolos: t, erroresSintacticos } = analizar(readFileSync(process.argv[2] ?? 'ejemplos/pieza.compas', 'utf8'));
-const usos = (s) => s.referencias.map((r) => `${r.linea}:${r.columna}${r.repeticiones > 1 ? ' ×' + r.repeticiones : ''}`).join(', ') || '—';
-console.log('NOMBRE'.padEnd(10), 'CATEGORÍA'.padEnd(10), 'DECLARADO'.padEnd(10), 'DETALLE'.padEnd(46), 'USOS');
-for (const s of t.simbolos) {
-  const decl = s.declaraciones.map((d) => `${d.linea}:${d.columna}`).join(',');
-  console.log(s.nombre.padEnd(10), s.categoria.padEnd(10), decl.padEnd(10), describirSimbolo(s).padEnd(46), usos(s));
-}
-for (const u of t.sinDefinir) console.log(`SIN DEFINIR: tocar ${u.nombre} (${u.linea}:${u.columna})`);
+
+const cab = ['#', 'NOMBRE', 'TIPO', 'VALOR', 'ÁMBITO', 'RENGLÓN', 'COLUMNA'];
+const filas = t.simbolos.map((s) => [s.numero, s.nombre, s.tipo, s.valor, s.ambito, s.renglon, s.columna].map(String));
+const ancho = cab.map((h, i) => Math.max(h.length, ...filas.map((f) => f[i].length)));
+const linea = (f) => f.map((x, i) => x.padEnd(ancho[i])).join('  ').trimEnd();
+
+console.log(linea(cab));
+for (const f of filas) console.log(linea(f));
+for (const s of t.simbolos)
+  for (const r of s.redeclaraciones) console.log(`REDECLARADO: '${s.nombre}' (${r.tipo}) otra vez en ${r.renglon}:${r.columna}`);
+for (const u of t.sinDefinir) console.log(`SIN DEFINIR: tocar ${u.nombre} (${u.renglon}:${u.columna}, ${u.ambito})`);
 if (erroresSintacticos.length) console.log(`(hay ${erroresSintacticos.length} errores sintácticos; la tabla es parcial)`);

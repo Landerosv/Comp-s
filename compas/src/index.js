@@ -2,8 +2,8 @@ import { tokenizar } from './lexer.js';
 import { analizarSintactico } from './parser.js';
 import { construirTablaSimbolos } from './simbolos.js';
 export { tokenizar, analizarSintactico, construirTablaSimbolos };
-export { describirSimbolo } from './simbolos.js';
-export { T } from './tokens.js';
+export { buscarSimbolo } from './simbolos.js';
+export { T, ACCION } from './tokens.js';
 export { arbolATexto } from './arbol.js';
 
 // Lexer + parser en un solo paso.

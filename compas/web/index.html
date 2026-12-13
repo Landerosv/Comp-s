@@ -52,7 +52,7 @@
       <div id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens">
         <div class="tabla-caja">
           <table>
-            <thead><tr><th>Línea:Col</th><th>Token</th><th>Lexema</th><th>Valor</th></tr></thead>
+            <thead><tr><th>Línea:Col</th><th>Token</th><th>Lexema</th><th>Valor</th><th>Acción</th></tr></thead>
             <tbody id="tokens"></tbody>
           </table>
         </div>
@@ -65,6 +65,7 @@
           <div id="entrada-fichas" class="fichas"></div>
           <p class="ayuda">Son los tokens que recibe el parser, en orden. Los tokens de error léxico (AUX_ERROR) no se le pasan. <code>$</code> es TK_FNA, el fin de entrada. Clic en una ficha para ubicarla en el código.</p>
         </details>
+        <div id="arbol-zona" class="arbol-zona">
         <div class="barra-arbol">
           <p id="sintaxis-estado" class="ayuda"></p>
           <span class="acciones">
@@ -79,11 +80,13 @@
             </span>
             <button id="btn-expandir" type="button">Expandir todo</button>
             <button id="btn-contraer" type="button">Contraer todo</button>
+            <button id="arbol-ampliar" type="button" aria-pressed="false" title="Ver el árbol en grande (Esc para cerrar)">⛶ Ampliar</button>
           </span>
         </div>
         <p id="aviso-dibujo" class="ayuda aviso" hidden></p>
         <div id="dibujo" class="tabla-caja dibujo"></div>
         <div id="arbol" class="tabla-caja arbol" hidden></div>
+        </div>
         <p class="ayuda">Clic en un nodo: selecciona su texto en el código. Clic en el círculo bajo un nodo: oculta o muestra su subárbol.</p>
       </div>
 
@@ -91,10 +94,10 @@
         <p id="simbolos-estado" class="ayuda"></p>
         <div class="tabla-caja"><table id="tabla-simbolos"></table></div>
         <div id="sin-definir-caja" hidden>
-          <h3>Referencias sin definir</h3>
+          <h3>Nombres usados que no están en la tabla</h3>
           <ul id="sin-definir"></ul>
         </div>
-        <p class="ayuda">La tabla se llena al analizar la sintaxis. Que un patrón repetido o sin definir sea un error lo decide el análisis semántico; aquí solo se registra. Clic en una fila para ubicarla en el código.</p>
+        <p class="ayuda">Cada nombre del programa con su tipo, valor, ámbito y dónde se declaró. Un tempo dentro de una pista es local a esa pista. Una fila resaltada es un nombre declarado más de una vez en el mismo ámbito (pasa el cursor para ver dónde). Que eso o un nombre sin definir sea un error lo decide el análisis semántico; aquí solo se registra. Clic en una fila para ubicarla en el código.</p>
       </div>
 
       <div id="panel-gramatica" role="tabpanel" aria-labelledby="tab-gramatica" hidden>

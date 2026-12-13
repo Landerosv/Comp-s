@@ -1,87 +1,109 @@
 // Tabla de símbolos de Compás.
 //
-// Se construye justo después del análisis sintáctico, recorriendo el árbol que
-// produjo el parser. Guarda, por cada nombre/declaración del programa, dónde se
-// declaró, qué contiene y dónde se usa. NO juzga (no lanza errores): un patrón
-// declarado dos veces o un `tocar` sin patrón aparecen como datos; decidir que
-// eso es un error es trabajo del análisis semántico, que consumirá esta tabla.
+// Es el resultado del análisis sintáctico y la entrada del semántico. Guarda cada NOMBRE del
+// programa con sus atributos:
+//
+//   Nombre | Tipo | Valor | Ámbito | Renglón | Columna
+//
+// Qué nombres hay en Compás:
+//   - patrones   `patron melodia { ... }`   tipo patrón, valor = duración total
+//   - pistas     `pista piano "Intro" { }`  tipo pista,  valor = título
+//   - tempo      `tempo = 120bpm;`          tipo tempo (bpm)
+//   - compas     `compas = 4/4;`            tipo compás
+//
+// Ámbitos: el global y uno por cada pista. Un `tempo = ...` dentro de una pista declara un
+// tempo LOCAL de esa pista, que oculta al global solo ahí. Por eso `buscar` revisa primero el
+// ámbito actual y, si no encuentra el nombre, el global.
+//
+// La tabla solo REGISTRA; no juzga. Un nombre declarado dos veces en el mismo ámbito conserva
+// su primera declaración y la segunda va a `redeclaraciones`; un `tocar` de un nombre que no
+// está en la tabla va a `sinDefinir`. Decidir que eso es un error le toca al semántico.
 
-const clave = (categoria, nombre) => `${categoria}:${nombre}`;
-const pos = (p) => ({ linea: p.linea, columna: p.columna, inicio: p.inicio, fin: p.fin });
+export const AMBITO_GLOBAL = 'global';
 
+const pos = (p) => ({ renglon: p.linea, columna: p.columna, inicio: p.inicio, fin: p.fin });
+// Posición solo de la palabra con que empieza un nodo (p. ej. `tempo` en `tempo = 120bpm;`).
+const posPalabra = (nodo, palabra) => ({ renglon: nodo.linea, columna: nodo.columna,
+  inicio: nodo.inicio, fin: nodo.inicio + palabra.length });
+
+// ---------- Fracciones (duraciones) ----------
+const mcd = (a, b) => (b === 0 ? a : mcd(b, a % b));
+function sumar(a, b) {
+  const n = a.numerador * b.denominador + b.numerador * a.denominador;
+  const d = a.denominador * b.denominador;
+  const m = mcd(n, d);
+  return { numerador: n / m, denominador: d / m };
+}
+const fraccionATexto = (f) => (f.denominador === 1 ? String(f.numerador) : `${f.numerador}/${f.denominador}`);
+
+// ---------- La tabla ----------
 export function construirTablaSimbolos(arbol) {
-  const mapa = new Map();      // clave -> símbolo
-  const usos = [];             // referencias a patrones, en orden de aparición
+  const tabla = new Map();        // "ámbito::nombre" -> símbolo
+  const usos = [];                // cada `tocar`: el semántico los usa para revisar referencias
+  const clave = (ambito, nombre) => `${ambito}::${nombre}`;
 
-  const obtener = (categoria, nombre, ubic, detalle) => {
-    const k = clave(categoria, nombre);
-    let s = mapa.get(k);
-    if (!s) {
-      s = { nombre, categoria, ...pos(ubic), declaraciones: [], referencias: [], ...detalle };
-      mapa.set(k, s);
+  // insertar: si el nombre ya existe EN ESE ÁMBITO, se anota como redeclaración y se conserva el primero.
+  function insertar(simbolo) {
+    const previo = tabla.get(clave(simbolo.ambito, simbolo.nombre));
+    if (previo) {
+      previo.redeclaraciones.push({ tipo: simbolo.tipo, renglon: simbolo.renglon, columna: simbolo.columna,
+                                    inicio: simbolo.inicio, fin: simbolo.fin });
+      return previo;
     }
-    s.declaraciones.push(pos(ubic));
-    return s;
-  };
+    simbolo.numero = tabla.size + 1;
+    simbolo.redeclaraciones = [];
+    tabla.set(clave(simbolo.ambito, simbolo.nombre), simbolo);
+    return simbolo;
+  }
 
-  // Recorre las instrucciones de un patrón o de una pista.
-  const recorrer = (nodos, ctx) => {
+  // tempo y compas: la primera asignación en un ámbito declara el símbolo; las siguientes en el
+  // mismo ámbito solo actualizan su valor (vale la última).
+  function asignar(nombre, tipo, ubic, ambito, valor, atributos) {
+    const s = tabla.get(clave(ambito, nombre));
+    if (s) { s.valor = valor; s.atributos = atributos; return; }
+    insertar({ nombre, tipo, valor, ambito, ...ubic, atributos });
+  }
+
+  // Recorre las instrucciones de una pista (los `repetir` no abren ámbito: no declaran nombres).
+  function recorrerPista(nodos, ambito, repeticiones) {
     for (const n of nodos) {
-      switch (n.tipo) {
-        case 'Nota': ctx.simbolo.notas++; break;
-        case 'Silencio': ctx.simbolo.silencios++; break;
-        case 'CambioDinamica': ctx.simbolo.cambiosDinamica++; break;
-        case 'CambioTempo': ctx.simbolo.cambiosTempo++; break;
-        case 'Repetir':
-          recorrer(n.hijos, { ...ctx, repeticiones: ctx.repeticiones * n.atributos.veces });
-          break;
-        case 'Tocar': {
-          const a = n.atributos;
-          const ref = { ...pos(a.posPatron), pista: ctx.simbolo.nombre,
-                        transposicion: a.transposicion ?? 0, repeticiones: ctx.repeticiones };
-          usos.push({ nombre: a.patron, ref });
-          if (!ctx.simbolo.patrones.includes(a.patron)) ctx.simbolo.patrones.push(a.patron);
-          break;
-        }
-        default: break;          // nodos Error: se ignoran
-      }
+      const a = n.atributos;
+      if (n.tipo === 'Repetir') recorrerPista(n.hijos, ambito, repeticiones * a.veces);
+      else if (n.tipo === 'Tocar') {
+        usos.push({ nombre: a.patron, ambito, ...pos(a.posPatron), transposicion: a.transposicion ?? 0, repeticiones });
+      } else if (n.tipo === 'CambioTempo') {
+        const valor = a.hasta === null ? `${a.desde}` : `${a.desde} → ${a.hasta}`;
+        asignar('tempo', 'tempo (bpm)', posPalabra(n, 'tempo'), ambito, valor, { bpm: a.desde, hasta: a.hasta });
+      }                                                    // nodos Error: se ignoran
     }
-  };
+  }
 
   for (const n of arbol?.hijos ?? []) {
     const a = n.atributos;
     if (n.tipo === 'DeclTempo') {
-      const s = obtener('tempo', 'tempo', n, { valor: a.bpm });
-      s.valor = a.bpm;                                  // vale el último
+      asignar('tempo', 'tempo (bpm)', posPalabra(n, 'tempo'), AMBITO_GLOBAL, `${a.bpm}`, { bpm: a.bpm });
     } else if (n.tipo === 'DeclCompas') {
-      const s = obtener('compas', 'compas', n, {});
-      s.valor = { numerador: a.numerador, denominador: a.denominador };
+      const f = { numerador: a.numerador, denominador: a.denominador };
+      asignar('compas', 'compás', posPalabra(n, 'compas'), AMBITO_GLOBAL, `${f.numerador}/${f.denominador}`, f);
     } else if (n.tipo === 'Patron') {
-      const s = obtener('patron', a.nombre, a.posNombre, { notas: 0, silencios: 0, cambiosDinamica: 0 });
-      recorrer(n.hijos, { simbolo: s, repeticiones: 1 });
+      const eventos = n.hijos.filter((h) => h.tipo === 'Nota' || h.tipo === 'Silencio');
+      const duracion = eventos.reduce((total, h) => sumar(total, h.atributos.duracion), { numerador: 0, denominador: 1 });
+      insertar({ nombre: a.nombre, tipo: 'patrón', valor: `duración ${fraccionATexto(duracion)}`,
+                 ambito: AMBITO_GLOBAL, ...pos(a.posNombre), atributos: { eventos: eventos.length, duracion } });
     } else if (n.tipo === 'Pista') {
-      const s = obtener('pista', a.nombre, a.posNombre,
-        { titulo: a.titulo ?? null, patrones: [], cambiosTempo: 0, notas: 0, silencios: 0, cambiosDinamica: 0 });
-      recorrer(n.hijos, { simbolo: s, repeticiones: 1 });
+      insertar({ nombre: a.nombre, tipo: 'pista', valor: a.titulo === null ? '—' : `"${a.titulo}"`,
+                 ambito: AMBITO_GLOBAL, ...pos(a.posNombre), atributos: { titulo: a.titulo } });
+      recorrerPista(n.hijos, `pista ${a.nombre}`, 1);
     }
   }
 
-  const sinDefinir = [];
-  for (const u of usos) {
-    const s = mapa.get(clave('patron', u.nombre));
-    if (s) s.referencias.push(u.ref);
-    else sinDefinir.push({ nombre: u.nombre, ...u.ref });
-  }
-  return { simbolos: [...mapa.values()], sinDefinir };
+  const resultado = { simbolos: [...tabla.values()], usos, sinDefinir: [] };
+  resultado.sinDefinir = usos.filter((u) => !buscarSimbolo(resultado, u.nombre, u.ambito));
+  return resultado;
 }
 
-// Texto corto con el contenido de un símbolo (lo usan la interfaz y la consola).
-export function describirSimbolo(s) {
-  switch (s.categoria) {
-    case 'patron': return `${s.notas} notas, ${s.silencios} silencios, ${s.cambiosDinamica} cambios de dinámica`;
-    case 'pista': return (s.titulo ? `título "${s.titulo}", ` : '') + `toca: ${s.patrones.length ? s.patrones.join(', ') : '—'}`;
-    case 'tempo': return `${s.valor} bpm`;
-    case 'compas': return `${s.valor.numerador}/${s.valor.denominador}`;
-    default: return '';
-  }
+// buscar(tabla, nombre, ámbito): primero en el ámbito indicado y, si no está, en el global.
+export function buscarSimbolo(t, nombre, ambito = AMBITO_GLOBAL) {
+  const en = (amb) => t.simbolos.find((s) => s.nombre === nombre && s.ambito === amb);
+  return en(ambito) ?? (ambito === AMBITO_GLOBAL ? null : en(AMBITO_GLOBAL)) ?? null;
 }

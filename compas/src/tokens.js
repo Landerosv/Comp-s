@@ -24,3 +24,22 @@ export const RESERVADAS = new Map([
   ['silencio', T.PR_SILENCIO], ['forte', T.PR_FORTE], ['medio', T.PR_MEDIO],
   ['suave', T.PR_SUAVE],
 ]);
+
+// Acción del analizador léxico para cada token (columna "Acción" de la tabla de tokens del PDF).
+const DEVOLVER = 'Devolver token';
+export const ACCION = Object.freeze({
+  PR_TEMPO: DEVOLVER, PR_COMPAS: DEVOLVER, PR_PATRON: DEVOLVER, PR_PISTA: DEVOLVER, PR_TOCAR: DEVOLVER,
+  PR_REPETIR: DEVOLVER, PR_SILENCIO: DEVOLVER, PR_FORTE: DEVOLVER, PR_MEDIO: DEVOLVER, PR_SUAVE: DEVOLVER,
+  ID: 'Buscar el lexema en la tabla de reservadas: si está, devolver la palabra reservada; si no, devolver ID',
+  LIT_NOTA: 'Devolver token con el lexema',
+  LIT_FRACCION: 'Devolver token con numerador y denominador',
+  LIT_TEMPO: 'Devolver token con el valor numérico',
+  LIT_ENTERO: 'Devolver token con el valor',
+  LIT_CADENA: 'Devolver token sin las comillas',
+  OP_FLECHA: DEVOLVER, OP_MAS: DEVOLVER, OP_MENOS: DEVOLVER, OP_ASIGNA: DEVOLVER, OP_MENOR: DEVOLVER, OP_MAYOR: DEVOLVER,
+  DEL_LLAVE_ABRE: DEVOLVER, DEL_LLAVE_CIERRA: DEVOLVER, DEL_PAREN_ABRE: DEVOLVER, DEL_PAREN_CIERRA: DEVOLVER,
+  DEL_COMA: DEVOLVER, DEL_PUNTO_COMA: DEVOLVER,
+  AUX_ESPACIO: 'Ignorar', AUX_COMENTARIO: 'Ignorar',
+  AUX_ERROR: 'Reportar error léxico con línea y columna, y continuar',
+  TK_FNA: 'Fin de entrada: devolver TK_FNA',
+});

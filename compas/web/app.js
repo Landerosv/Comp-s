@@ -1,5 +1,5 @@
 // Interfaz web de Compás (léxico + sintáctico). Usa los mismos módulos que la línea de comandos.
-import { analizar as analizarTodo, describirSimbolo } from '../src/index.js';
+import { analizar as analizarTodo, ACCION } from '../src/index.js';
 import { GRAMATICA } from '../src/gramatica.js';
 import { distribuirArbol, contarVisibles, MAX_NODOS_DIBUJO } from '../src/dibujo.js';
 import { analizarGramatica, EPS } from '../src/ll1.js';
@@ -282,21 +282,19 @@ function mostrarSimbolos(tabla) {
   const t = $('tabla-simbolos');
   t.replaceChildren();
   const cab = document.createElement('tr');
-  for (const h of ['Nombre', 'Categoría', 'Declarado', 'Detalle', 'Usos', 'Estado']) {
+  for (const h of ['#', 'Nombre', 'Tipo', 'Valor', 'Ámbito', 'Renglón', 'Columna']) {
     const th = document.createElement('th'); th.textContent = h; cab.append(th);
   }
   const thead = document.createElement('thead'); thead.append(cab); t.append(thead);
   const tb = document.createElement('tbody');
   for (const s of tabla.simbolos) {
-    const n = s.declaraciones.length;
-    const usos = s.referencias.map((r) => `${r.linea}:${r.columna}${r.repeticiones > 1 ? ' ×' + r.repeticiones : ''}`).join(', ');
     const tr = document.createElement('tr');
-    tr.append(
-      celda(s.nombre, 'cat-id'), celda(s.categoria),
-      celda(s.declaraciones.map((d) => `${d.linea}:${d.columna}`).join(', ')),
-      celda(describirSimbolo(s)), celda(usos || '—'),
-      celda(n > 1 ? `redeclarado (${n} veces)` : 'ok', n > 1 ? 'aviso' : ''),
-    );
+    tr.append(celda(String(s.numero)), celda(s.nombre, 'cat-id'), celda(s.tipo), celda(s.valor),
+              celda(s.ambito), celda(String(s.renglon)), celda(String(s.columna)));
+    if (s.redeclaraciones.length) {
+      tr.classList.add('aviso');
+      tr.title = s.redeclaraciones.map((r) => `'${s.nombre}' se declara otra vez (${r.tipo}) en ${r.renglon}:${r.columna}`).join('\n');
+    }
     tr.addEventListener('click', () => seleccionar(s));
     tb.append(tr);
   }
@@ -306,7 +304,7 @@ function mostrarSimbolos(tabla) {
   lista.replaceChildren();
   for (const u of tabla.sinDefinir) {
     const li = document.createElement('li');
-    li.textContent = `${u.linea}:${u.columna} — la pista '${u.pista}' toca '${u.nombre}', que no está definido`;
+    li.textContent = `${u.renglon}:${u.columna} — en ${u.ambito} se toca '${u.nombre}', que no está en la tabla`;
     li.addEventListener('click', () => seleccionar(u));
     lista.append(li);
   }
@@ -352,6 +350,7 @@ function analizar() {
       celda(t.tipo, cat),
       celda(t.lexema === '' ? '—' : t.lexema),
       celda(mostrarValor(t.valor)),
+      celda(ACCION[t.tipo], 'accion'),
     );
     tr.addEventListener('click', () => seleccionar(t));
     cuerpo.append(tr);
@@ -589,6 +588,19 @@ const cambiarZoom = (nuevo) => { zoom = nuevo; centrarRaiz = true; pintarArbol()
 $('zoom-menos').addEventListener('click', () => cambiarZoom(Math.max(0.3, factorActual - 0.15)));
 $('zoom-mas').addEventListener('click', () => cambiarZoom(Math.min(2, factorActual + 0.15)));
 $('zoom-ajustar').addEventListener('click', () => cambiarZoom(null));
+
+// Ampliar: el árbol (con su barra de controles) ocupa toda la ventana; Esc o el mismo botón lo regresan.
+// Al cambiar de tamaño se vuelve a dibujar para que el zoom automático use el nuevo ancho.
+const zonaArbol = $('arbol-zona'), btnAmpliarArbol = $('arbol-ampliar');
+function ampliarArbol(si) {
+  zonaArbol.classList.toggle('ampliado', si);
+  btnAmpliarArbol.textContent = si ? '✕ Cerrar' : '⛶ Ampliar';
+  btnAmpliarArbol.setAttribute('aria-pressed', String(si));
+  centrarRaiz = true;
+  pintarArbol();
+}
+btnAmpliarArbol.addEventListener('click', () => ampliarArbol(!zonaArbol.classList.contains('ampliado')));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && zonaArbol.classList.contains('ampliado')) ampliarArbol(false); });
 
 // ---- Gramática: producciones, FIRST/FOLLOW y tabla predictiva M (calculadas en vivo) ----
 let gramaticaLista = false;

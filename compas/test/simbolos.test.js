@@ -1,83 +1,86 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { analizar, construirTablaSimbolos, describirSimbolo } from '../src/index.js';
+import { analizar, construirTablaSimbolos, buscarSimbolo } from '../src/index.js';
 
 const pieza = readFileSync(new URL('../ejemplos/pieza.compas', import.meta.url), 'utf8');
 const tabla = (txt) => analizar(txt).tablaSimbolos;
-const buscar = (t, categoria, nombre) => t.simbolos.find((s) => s.categoria === categoria && s.nombre === nombre);
+const fila = (s) => [s.numero, s.nombre, s.tipo, s.valor, s.ambito, s.renglon, s.columna];
 
-test('pieza de ejemplo: símbolos, detalle y usos', () => {
+test('pieza de ejemplo: nombre, tipo, valor, ámbito, renglón y columna', () => {
   const t = tabla(pieza);
-  assert.deepEqual(t.simbolos.map((s) => `${s.categoria}:${s.nombre}`),
-    ['tempo:tempo', 'compas:compas', 'patron:melodia', 'patron:final', 'pista:piano']);
+  assert.deepEqual(t.simbolos.map(fila), [
+    [1, 'tempo', 'tempo (bpm)', '120', 'global', 2, 1],
+    [2, 'compas', 'compás', '4/4', 'global', 3, 1],
+    [3, 'melodia', 'patrón', 'duración 2', 'global', 5, 8],
+    [4, 'final', 'patrón', 'duración 1', 'global', 11, 8],
+    [5, 'piano', 'pista', '"Intro"', 'global', 16, 7],
+    [6, 'tempo', 'tempo (bpm)', '120 → 97.5', 'pista piano', 22, 5],
+  ]);
   assert.deepEqual(t.sinDefinir, []);
-
-  const mel = buscar(t, 'patron', 'melodia');
-  assert.deepEqual([mel.notas, mel.silencios, mel.cambiosDinamica], [4, 1, 0]);
-  assert.deepEqual(mel.referencias.map((r) => [r.linea, r.columna, r.repeticiones, r.transposicion]),
-    [[18, 15, 4, 0], [20, 11, 1, 2]]);
-  assert.equal(mel.referencias[0].pista, 'piano');
-
-  const fin = buscar(t, 'patron', 'final');
-  assert.deepEqual([fin.notas, fin.silencios, fin.cambiosDinamica], [4, 0, 1]);
-  assert.deepEqual(fin.referencias.map((r) => [r.linea, r.transposicion]), [[21, -3]]);
-
-  const pis = buscar(t, 'pista', 'piano');
-  assert.equal(pis.titulo, 'Intro');
-  assert.deepEqual(pis.patrones, ['melodia', 'final']);
-  assert.equal(pis.cambiosTempo, 1);
-
-  assert.equal(buscar(t, 'tempo', 'tempo').valor, 120);
-  assert.deepEqual(buscar(t, 'compas', 'compas').valor, { numerador: 4, denominador: 4 });
+  assert.ok(t.simbolos.every((s) => s.redeclaraciones.length === 0));
 });
 
-test('la posición del símbolo apunta a su nombre en el texto', () => {
+test('atributos en crudo para el semántico', () => {
   const t = tabla(pieza);
-  for (const s of t.simbolos.filter((x) => x.categoria === 'patron' || x.categoria === 'pista')) {
-    assert.equal(pieza.slice(s.inicio, s.fin), s.nombre);
-  }
-  const r = buscar(t, 'patron', 'melodia').referencias[1];
-  assert.equal(pieza.slice(r.inicio, r.fin), 'melodia');
+  assert.deepEqual(buscarSimbolo(t, 'melodia').atributos, { eventos: 5, duracion: { numerador: 2, denominador: 1 } });
+  assert.deepEqual(buscarSimbolo(t, 'compas').atributos, { numerador: 4, denominador: 4 });
+  assert.deepEqual(buscarSimbolo(t, 'tempo', 'pista piano').atributos, { bpm: 120, hasta: 97.5 });
+  assert.equal(buscarSimbolo(t, 'piano').atributos.titulo, 'Intro');
 });
 
-test('un patrón declarado dos veces queda registrado, sin lanzar error', () => {
-  const t = tabla('patron a { C4 1/4; } patron a { D4 1/4, E4 1/4; }');
-  const a = buscar(t, 'patron', 'a');
-  assert.equal(a.declaraciones.length, 2);
-  assert.equal(t.simbolos.filter((s) => s.nombre === 'a').length, 1);
-  assert.equal(a.notas, 3);   // acumula ambas declaraciones
+test('buscar: primero el ámbito actual y luego el global', () => {
+  const t = tabla('tempo = 90bpm;\npatron a { C4 1/4; }\npista p { tempo = 80bpm; }\npista q { tocar a; }');
+  assert.equal(buscarSimbolo(t, 'tempo', 'pista p').valor, '80');     // el local oculta al global
+  assert.equal(buscarSimbolo(t, 'tempo', 'pista q').valor, '90');     // q no tiene tempo propio: global
+  assert.equal(buscarSimbolo(t, 'tempo').valor, '90');
+  assert.equal(buscarSimbolo(t, 'a', 'pista q').tipo, 'patrón');      // los patrones son globales
+  assert.equal(buscarSimbolo(t, 'nadie', 'pista q'), null);
+  assert.equal(buscarSimbolo(t, 'nadie'), null);
 });
 
-test('tocar un patrón inexistente aparece en sinDefinir', () => {
-  const t = tabla('pista p { tocar x; }');
-  assert.deepEqual(t.sinDefinir.map((u) => [u.nombre, u.linea, u.columna, u.pista]), [['x', 1, 17, 'p']]);
-  assert.equal(buscar(t, 'pista', 'p').patrones[0], 'x');
+test('las posiciones apuntan al nombre en el texto', () => {
+  const t = tabla(pieza);
+  for (const s of t.simbolos) assert.equal(pieza.slice(s.inicio, s.fin), s.nombre);
+  for (const u of t.usos) assert.equal(pieza.slice(u.inicio, u.fin), u.nombre);
 });
 
-test('repeticiones anidadas se multiplican', () => {
+test('usos: cada tocar con su ámbito, transposición y repeticiones (los repetir anidados se multiplican)', () => {
+  assert.deepEqual(tabla(pieza).usos.map((u) => [u.nombre, u.ambito, u.renglon, u.transposicion, u.repeticiones]), [
+    ['melodia', 'pista piano', 18, 0, 4], ['melodia', 'pista piano', 20, 2, 1], ['final', 'pista piano', 21, -3, 1]]);
   const t = tabla('patron a { C4 1/4; } pista p { repetir 2 { repetir 3 { tocar a; } } }');
-  assert.equal(buscar(t, 'patron', 'a').referencias[0].repeticiones, 6);
+  assert.equal(t.usos[0].repeticiones, 6);
 });
 
-test('tempo repetido: vale el último; sin declaraciones no hay símbolos', () => {
-  assert.equal(buscar(tabla('tempo = 90bpm; tempo = 100bpm;'), 'tempo', 'tempo').valor, 100);
+test('mismo nombre dos veces en el mismo ámbito: se conserva el primero y se anota la redeclaración', () => {
+  const t = tabla('patron a { C4 1/4; }\npatron a { D4 1/4, E4 1/4; }\npista a { }');
+  assert.equal(t.simbolos.length, 1);
+  const a = buscarSimbolo(t, 'a');
+  assert.equal(a.valor, 'duración 1/4');
+  assert.deepEqual(a.redeclaraciones.map((r) => [r.renglon, r.columna, r.tipo]), [[2, 8, 'patrón'], [3, 7, 'pista']]);
+});
+
+test('tempo asignado varias veces en un mismo ámbito: una sola fila y vale el último', () => {
+  const t = tabla('tempo = 90bpm;\ntempo = 100bpm;\npista p { tempo = 80bpm; repetir 2 { tempo = 70bpm -> 60bpm; } }');
+  assert.deepEqual(t.simbolos.map(fila), [
+    [1, 'tempo', 'tempo (bpm)', '100', 'global', 1, 1],
+    [2, 'p', 'pista', '—', 'global', 3, 7],
+    [3, 'tempo', 'tempo (bpm)', '70 → 60', 'pista p', 3, 11],
+  ]);
+});
+
+test('tocar un nombre que no está en la tabla va a sinDefinir; se puede tocar antes de declarar', () => {
+  const t = tabla('pista p { tocar x; tocar a; }\npatron a { C4 1/4; }');
+  assert.deepEqual(t.sinDefinir.map((u) => [u.nombre, u.renglon, u.columna, u.ambito]), [['x', 1, 17, 'pista p']]);
+});
+
+test('patrón vacío, programa vacío, árbol con errores y árbol nulo', () => {
+  assert.equal(buscarSimbolo(tabla('patron v { }'), 'v').valor, 'duración 0');
+  assert.equal(buscarSimbolo(tabla('patron v { suave < forte; }'), 'v').valor, 'duración 0');
   assert.deepEqual(tabla('').simbolos, []);
-});
-
-test('árboles con errores sintácticos y árbol nulo no rompen la tabla', () => {
   const r = analizar('patron a { C4 silencio 1/2; D4 1/4; } pista p { tocar a; }');
   assert.ok(r.erroresSintacticos.length > 0);
-  assert.equal(buscar(r.tablaSimbolos, 'patron', 'a').referencias.length, 1);
-  assert.deepEqual(construirTablaSimbolos(null), { simbolos: [], sinDefinir: [] });
-});
-
-test('describirSimbolo da un texto por categoría', () => {
-  const t = tabla(pieza);
-  assert.equal(describirSimbolo(buscar(t, 'patron', 'melodia')), '4 notas, 1 silencios, 0 cambios de dinámica');
-  assert.equal(describirSimbolo(buscar(t, 'pista', 'piano')), 'título "Intro", toca: melodia, final');
-  assert.equal(describirSimbolo(buscar(t, 'tempo', 'tempo')), '120 bpm');
-  assert.equal(describirSimbolo(buscar(t, 'compas', 'compas')), '4/4');
-  assert.equal(describirSimbolo({ categoria: 'x' }), '');
-  assert.equal(describirSimbolo({ categoria: 'pista', patrones: [], titulo: null }), 'toca: —');
+  assert.equal(buscarSimbolo(r.tablaSimbolos, 'a').valor, 'duración 1/4');
+  assert.deepEqual(r.tablaSimbolos.sinDefinir, []);
+  assert.deepEqual(construirTablaSimbolos(null), { simbolos: [], usos: [], sinDefinir: [] });
 });

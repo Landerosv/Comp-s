@@ -166,3 +166,10 @@ test('bpm incompleto: 120bp → entero + ID', () => {
   assert.deepEqual(pares('120bp'), [[T.LIT_ENTERO, '120'], [T.ID, 'bp']]);
   assert.deepEqual(pares('97.5bp '), [[T.LIT_ENTERO, '97'], [E, '.'], [T.LIT_ENTERO, '5'], [T.ID, 'bp']]);
 });
+
+test('cada tipo de token tiene su acción (columna Acción de la tabla de tokens)', async () => {
+  const { T, ACCION } = await import('../src/index.js');
+  for (const tipo of Object.values(T)) assert.ok(ACCION[tipo], `falta la acción de ${tipo}`);
+  assert.equal(ACCION.PR_TEMPO, 'Devolver token');
+  assert.equal(ACCION.AUX_COMENTARIO, 'Ignorar');
+});
