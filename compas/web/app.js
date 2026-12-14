@@ -314,7 +314,7 @@ function mostrarSimbolos(tabla) {
   const t = $('tabla-simbolos');
   t.replaceChildren();
   const cab = document.createElement('tr');
-  for (const h of ['#', 'Nombre', 'Tipo', 'Valor', 'Ámbito', 'Renglón', 'Columna']) {
+  for (const h of ['#', 'Nombre', 'Tipo', 'Renglón', 'Columna']) {
     const th = document.createElement('th'); th.textContent = h; cab.append(th);
   }
   const thead = document.createElement('thead'); thead.append(cab); t.append(thead);
@@ -323,7 +323,7 @@ function mostrarSimbolos(tabla) {
     const tr = document.createElement('tr');
     // Una fila con tipo null la insertó el léxico y el sintáctico nunca encontró su declaración.
     tr.append(celda(String(s.numero)), celda(s.nombre, 'cat-id'), celda(s.tipo ?? '(sin declarar)'),
-              celda(s.valor ?? '—'), celda(s.ambito ?? '—'), celda(String(s.renglon)), celda(String(s.columna)));
+              celda(String(s.renglon)), celda(String(s.columna)));
     if (s.tipo === null) tr.classList.add('sin-declarar');
     if (s.redeclaraciones.length) {
       tr.classList.add('aviso');
@@ -338,7 +338,7 @@ function mostrarSimbolos(tabla) {
   lista.replaceChildren();
   for (const u of tabla.sinDefinir) {
     const li = document.createElement('li');
-    li.textContent = `${u.renglon}:${u.columna} — en ${u.ambito} se toca '${u.nombre}', que no está en la tabla`;
+    li.textContent = `${u.renglon}:${u.columna} — se toca '${u.nombre}', que nunca se declara`;
     li.addEventListener('click', () => seleccionar(u));
     lista.append(li);
   }

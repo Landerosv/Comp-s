@@ -55,7 +55,7 @@ function candidatos(anterior, analisis) {
   if (anterior?.tipo === 'PR_PATRON' || anterior?.tipo === 'PR_PISTA') return [];
   if (anterior?.tipo === 'PR_TOCAR') {
     return analisis.tablaSimbolos.simbolos.filter((s) => s.tipo === 'patrón')
-      .map((s) => ({ texto: s.nombre, detalle: `patrón · ${s.valor}`, clase: 'patron' }));
+      .map((s) => ({ texto: s.nombre, detalle: 'patrón', clase: 'patron' }));
   }
   return [...RESERVADAS.keys()].sort().map((p) => ({ texto: p, detalle: USO[p] ?? 'palabra reservada', clase: 'reservada' }));
 }

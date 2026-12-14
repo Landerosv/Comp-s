@@ -1,8 +1,8 @@
 // Tabla de símbolos de Compás.
 //
-// Guarda cada NOMBRE del programa con sus atributos:
+// Guarda cada NOMBRE del programa:
 //
-//   # | Nombre | Tipo | Valor | Ámbito | Renglón | Columna
+//   # | Nombre | Tipo | Renglón | Columna
 //
 // Quién la llena:
 //
@@ -10,26 +10,13 @@
 //      su nombre y la posición de su primera aparición) y si ya está reutiliza su fila. El token ID
 //      lleva en `simbolo` el número de esa fila, es decir, apunta a la tabla: <ID, 3>.
 //   2. SINTÁCTICO. Recibe la tabla y la completa conforme reconoce cada construcción:
-//      - `patron melodia { ... }`  -> la fila de melodia: tipo patrón, valor = duración total.
-//      - `pista piano "Intro" { }` -> la fila de piano: tipo pista, valor = título.
-//      - `tempo = 120bpm;` y `compas = 4/4;` -> inserta las variables predefinidas tempo y compas
+//      - `patron melodia { ... }`  -> la fila de melodia: tipo patrón, posición de la declaración.
+//      - `pista piano "Intro" { }` -> la fila de piano: tipo pista.
+//      - `tempo = 120bpm;` y `compas = 4/4;` -> inserta tempo y compas la primera vez que aparecen
 //        (son palabras reservadas, no ID, así que el léxico no las inserta).
-//      - `tempo = ...` dentro de una pista -> un tempo LOCAL de esa pista (otra fila, otro ámbito).
 //      - `tocar melodia;` -> anota un uso de la fila de melodia.
 //   3. SEMÁNTICO (etapa siguiente). Consulta la tabla: nombres sin declarar, redeclarados, etc.
-//
-// Ámbitos: el global y uno por cada pista. `buscar` revisa primero el ámbito indicado y luego el global.
 
-export const AMBITO_GLOBAL = 'global';
-
-const mcd = (a, b) => (b === 0 ? a : mcd(b, a % b));
-function sumar(a, b) {
-  const n = a.numerador * b.denominador + b.numerador * a.denominador;
-  const d = a.denominador * b.denominador;
-  const m = mcd(n, d);
-  return { numerador: n / m, denominador: d / m };
-}
-const fraccionATexto = (f) => (f.denominador === 1 ? String(f.numerador) : `${f.numerador}/${f.denominador}`);
 const pos = (t) => ({ renglon: t.linea, columna: t.columna, inicio: t.inicio, fin: t.fin });
 
 export class TablaSimbolos {
@@ -45,7 +32,7 @@ export class TablaSimbolos {
     // (un ID nunca se llama tempo ni compas: son reservadas; por eso basta buscar por nombre)
     const previo = this.simbolos.find((s) => s.nombre === token.lexema);
     if (previo) return previo.numero;
-    return this.#nueva({ nombre: token.lexema, tipo: null, valor: null, ambito: null, ...pos(token) }).numero;
+    return this.#nueva({ nombre: token.lexema, tipo: null, ...pos(token) }).numero;
   }
 
   // El sintáctico descubrió que un "ID" era en realidad una reservada mal escrita (compsa ~ compas):
@@ -66,36 +53,24 @@ export class TablaSimbolos {
   }
 
   // Declaración de un patrón o una pista: completa la fila del ID. Si ya estaba declarada, es una redeclaración.
-  declarar(token, tipo, valor, atributos) {
+  declarar(token, tipo) {
     const s = this.fila(token);
     if (s.tipo !== null) {
       s.redeclaraciones.push({ tipo, ...pos(token) });
-      return null;                                   // el sintáctico no debe tocar la primera declaración
+      return;                                        // se conserva la primera declaración
     }
-    Object.assign(s, { tipo, valor, ambito: AMBITO_GLOBAL, atributos, ...pos(token) });
-    return s;
+    Object.assign(s, { tipo, ...pos(token) });
   }
 
-  // Patrón ya completo: su valor es la duración total de sus notas y silencios.
-  completarPatron(s, nodos) {
-    if (!s) return;
-    const eventos = nodos.filter((n) => n.tipo === 'Nota' || n.tipo === 'Silencio');
-    const duracion = eventos.reduce((total, n) => sumar(total, n.atributos.duracion), { numerador: 0, denominador: 1 });
-    s.valor = `duración ${fraccionATexto(duracion)}`;
-    s.atributos = { eventos: eventos.length, duracion };
-  }
-
-  // tempo y compas: la primera asignación en un ámbito inserta la fila; las siguientes actualizan su valor.
-  asignar(nombre, tokenPalabra, ambito, valor, atributos) {
-    const s = this.simbolos.find((x) => x.nombre === nombre && x.ambito === ambito);
-    if (s) { s.valor = valor; s.atributos = atributos; return; }
-    this.#nueva({ nombre, tipo: nombre === 'tempo' ? 'tempo (bpm)' : 'compás', valor, ambito,
-                  ...pos(tokenPalabra), atributos });
+  // tempo y compas: la primera vez que aparecen se inserta su fila; las siguientes no cambian nada.
+  registrarPredefinida(nombre, tokenPalabra) {
+    if (this.simbolos.some((x) => x.nombre === nombre)) return;
+    this.#nueva({ nombre, tipo: nombre === 'tempo' ? 'tempo (bpm)' : 'compás', ...pos(tokenPalabra) });
   }
 
   // `tocar ID`: el uso apunta a la fila del ID.
-  usar(token, ambito, transposicion, repeticiones) {
-    this.usos.push({ nombre: token.lexema, simbolo: this.fila(token).numero, ambito, ...pos(token),
+  usar(token, transposicion, repeticiones) {
+    this.usos.push({ nombre: token.lexema, simbolo: this.fila(token).numero, ...pos(token),
                      transposicion: transposicion ?? 0, repeticiones });
   }
 
@@ -105,15 +80,13 @@ export class TablaSimbolos {
   }
 
   #nueva(datos) {
-    const s = { numero: this.simbolos.length + 1, redeclaraciones: [], atributos: null, ...datos };
+    const s = { numero: this.simbolos.length + 1, redeclaraciones: [], ...datos };
     this.simbolos.push(s);
     return s;
   }
 }
 
-// buscar(tabla, nombre, ámbito): primero en el ámbito indicado y, si no está, en el global.
-// Solo encuentra nombres declarados.
-export function buscarSimbolo(t, nombre, ambito = AMBITO_GLOBAL) {
-  const en = (amb) => t.simbolos.find((s) => s.nombre === nombre && s.ambito === amb);
-  return en(ambito) ?? (ambito === AMBITO_GLOBAL ? null : en(AMBITO_GLOBAL)) ?? null;
+// buscar(tabla, nombre): el símbolo declarado con ese nombre, o null.
+export function buscarSimbolo(t, nombre) {
+  return t.simbolos.find((s) => s.nombre === nombre && s.tipo !== null) ?? null;
 }

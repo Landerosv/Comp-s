@@ -103,10 +103,10 @@
         <p id="simbolos-estado" class="ayuda"></p>
         <div class="tabla-caja"><table id="tabla-simbolos"></table></div>
         <div id="sin-definir-caja" hidden>
-          <h3>Nombres usados que no están en la tabla</h3>
+          <h3>Nombres usados que nunca se declaran</h3>
           <ul id="sin-definir"></ul>
         </div>
-        <p class="ayuda">La crea el análisis léxico: cada identificador se inserta al reconocerlo y su token apunta a su fila (ver la columna Valor de la pestaña Tokens). El sintáctico la completa con el tipo, el valor y el ámbito al reconocer cada declaración, y agrega tempo y compas cuando se les asigna valor. Un tempo dentro de una pista es local a esa pista. Una fila «(sin declarar)» es un nombre que se usa pero nunca se declara. Una fila resaltada es un nombre declarado más de una vez en el mismo ámbito (pasa el cursor para ver dónde). Que eso o un nombre sin definir sea un error lo decide el análisis semántico; aquí solo se registra. Clic en una fila para ubicarla en el código.</p>
+        <p class="ayuda">La crea el análisis léxico: cada identificador se inserta al reconocerlo y su token apunta a su fila (ver «→ fila n» en la pestaña Tokens). El sintáctico la completa con el tipo y la posición de cada declaración, y agrega tempo y compas la primera vez que aparecen. Una fila «(sin declarar)» es un nombre que se usa pero nunca se declara. Una fila resaltada es un nombre declarado más de una vez (pasa el cursor para ver dónde). Que eso o un nombre sin definir sea un error lo decide el análisis semántico; aquí solo se registra. Clic en una fila para ubicarla en el código.</p>
       </div>
 
       <div id="panel-gramatica" role="tabpanel" aria-labelledby="tab-gramatica" hidden>

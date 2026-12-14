@@ -4,7 +4,7 @@
 import { GRAMATICA } from './gramatica.js';
 import { analizarGramatica } from './ll1.js';
 import { T, RESERVADAS } from './tokens.js';
-import { TablaSimbolos, AMBITO_GLOBAL } from './simbolos.js';
+import { TablaSimbolos } from './simbolos.js';
 import { construirDerivacion } from './derivacion.js';
 
 const G = analizarGramatica(GRAMATICA, { terminalesValidos: new Set(Object.values(T)) });
@@ -47,7 +47,6 @@ class AnalizadorSintactico {
     this.tokens = tokens.filter((t) => t.tipo !== T.AUX_ERROR);
     // La tabla de símbolos la crea el léxico; el sintáctico la completa al reconocer cada construcción.
     this.tabla = tablaSimbolos ?? new TablaSimbolos();
-    this.ambito = AMBITO_GLOBAL;        // ámbito actual: 'global' o 'pista <nombre>'
     this.repeticiones = 1;              // cuántas veces se ejecuta lo que está dentro de los 'repetir' abiertos
     this.i = 0;
     this.ultimo = null;                 // último token consumido (para el fin de cada nodo)
@@ -241,22 +240,21 @@ class AnalizadorSintactico {
       case T.PR_TEMPO: {
         this.consumir(T.PR_TEMPO); this.consumir(T.OP_ASIGNA);
         const v = this.consumir(T.LIT_TEMPO); this.consumir(T.DEL_PUNTO_COMA);
-        this.tabla.asignar('tempo', ini, AMBITO_GLOBAL, `${v.valor}`, { bpm: v.valor });
+        this.tabla.registrarPredefinida('tempo', ini);
         return this.crear('DeclTempo', ini, { bpm: v.valor });
       }
       case T.PR_COMPAS: {
         this.consumir(T.PR_COMPAS); this.consumir(T.OP_ASIGNA);
         const f = this.consumir(T.LIT_FRACCION); this.consumir(T.DEL_PUNTO_COMA);
-        this.tabla.asignar('compas', ini, AMBITO_GLOBAL, `${f.valor.numerador}/${f.valor.denominador}`, { ...f.valor });
+        this.tabla.registrarPredefinida('compas', ini);
         return this.crear('DeclCompas', ini, { numerador: f.valor.numerador, denominador: f.valor.denominador });
       }
       case T.PR_PATRON: {
         this.consumir(T.PR_PATRON);
         const id = this.consumir(T.ID);
-        const simbolo = this.tabla.declarar(id, 'patrón', '—', null);     // completa la fila a la que apunta el ID
+        this.tabla.declarar(id, 'patrón');                                 // completa la fila a la que apunta el ID
         this.consumir(T.DEL_LLAVE_ABRE);
         const hijos = this.listaPatron();
-        this.tabla.completarPatron(simbolo, hijos);                        // valor: duración total
         this.consumir(T.DEL_LLAVE_CIERRA);
         return this.crear('Patron', ini, { nombre: id.lexema, posNombre: ubicacion(id) }, hijos);
       }
@@ -264,11 +262,9 @@ class AnalizadorSintactico {
         this.consumir(T.PR_PISTA);
         const id = this.consumir(T.ID);
         const titulo = this.nombrePista();
-        this.tabla.declarar(id, 'pista', titulo === null ? '—' : `"${titulo}"`, { titulo });
+        this.tabla.declarar(id, 'pista');
         this.consumir(T.DEL_LLAVE_ABRE);
-        let hijos;
-        this.ambito = `pista ${id.lexema}`;                                // la pista abre su propio ámbito
-        try { hijos = this.listaPista(); } finally { this.ambito = AMBITO_GLOBAL; }
+        const hijos = this.listaPista();
         this.consumir(T.DEL_LLAVE_CIERRA);
         return this.crear('Pista', ini, { nombre: id.lexema, titulo, posNombre: ubicacion(id) }, hijos);
       }
@@ -351,7 +347,7 @@ class AnalizadorSintactico {
         const id = this.consumir(T.ID);
         const transposicion = this.transposicion();
         this.consumir(T.DEL_PUNTO_COMA);
-        this.tabla.usar(id, this.ambito, transposicion, this.repeticiones);
+        this.tabla.usar(id, transposicion, this.repeticiones);
         return this.crear('Tocar', ini, { patron: id.lexema, posPatron: ubicacion(id), transposicion });
       }
       case T.PR_REPETIR: {
@@ -372,7 +368,7 @@ class AnalizadorSintactico {
         const desde = this.consumir(T.LIT_TEMPO).valor;
         const hasta = this.cambioTempo();
         this.consumir(T.DEL_PUNTO_COMA);
-        this.tabla.asignar('tempo', ini, this.ambito, hasta === null ? `${desde}` : `${desde} → ${hasta}`, { bpm: desde, hasta });
+        this.tabla.registrarPredefinida('tempo', ini);
         return this.crear('CambioTempo', ini, { desde, hasta });
       }
       default: throw new Error(`instrPista: alternativa sin manejar (${alt[0]})`);
