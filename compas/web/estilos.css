@@ -46,7 +46,7 @@ button.icono { padding: 6px 10px; }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px; }
 .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 14px; min-width: 0;
   min-height: 0; display: flex; flex-direction: column; box-shadow: var(--sombra); }
-[role="tabpanel"] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+[role="tabpanel"] { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
 @media (max-width: 800px) {
   body { height: auto; }
   main { grid-template-columns: 1fr; }
@@ -260,6 +260,9 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--fondo); p
 .d-programa { --c: var(--suave); } .d-patron { --c: var(--pr); } .d-pista { --c: var(--id); }
 .d-decl { --c: var(--op); } .d-evento { --c: var(--lit); }
 .d-error { --c: var(--err); } .d-error rect { fill: var(--err-fondo); }
+/* Árbol de derivación: no terminales, terminales (tokens), ε y símbolos sin derivar por un error */
+.d-nt { --c: var(--pr); } .d-term { --c: var(--lit); } .d-eps { --c: var(--suave); }
+.d-pendiente { --c: var(--err); } .d-pendiente rect { stroke-dasharray: 4 3; }
 .d-toggle { cursor: pointer; }
 .d-toggle circle { fill: var(--panel); stroke: var(--suave); stroke-width: 1.5; }
 .d-toggle:hover circle { stroke: var(--op); fill: var(--sel); }
@@ -269,7 +272,24 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--fondo); p
 td.accion { white-space: normal; min-width: 16em; color: var(--suave); font-family: inherit; }
 
 /* Árbol ampliado: la zona del árbol (barra + dibujo o lista) ocupa toda la ventana */
-.arbol-zona { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.arbol-zona { display: contents; }
+.arbol-zona.ampliado { display: flex; flex-direction: column; }
 .arbol-zona.ampliado { position: fixed; inset: 16px; z-index: 50; padding: 12px; background: var(--panel);
   border: 1px solid var(--borde); border-radius: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); }
 .arbol-zona.ampliado .tabla-caja { max-height: none; }
+#tabla-simbolos tr.sin-declarar td { color: var(--err); font-style: italic; }
+
+/* Autocompletado del editor */
+.sugerencias { position: absolute; z-index: 5; min-width: 260px; max-width: 420px; background: var(--panel);
+  border: 1px solid var(--borde); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); overflow: hidden; }
+.sugerencias ul { list-style: none; margin: 0; padding: 4px 0; max-height: 210px; overflow: auto; }
+.sugerencias li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 3px 10px;
+  font: 13px/1.5 ui-monospace, Consolas, monospace; cursor: pointer; }
+.sugerencias li b { font-weight: 600; }
+.sugerencias li.reservada b { color: var(--pr); }
+.sugerencias li.patron b { color: var(--id); }
+.sugerencias li.correccion b { color: var(--err); }
+.sugerencias li.correccion b::before { content: '✎ '; }
+.sugerencias li small { color: var(--suave); font-size: 11px; white-space: nowrap; }
+.sugerencias li[aria-selected="true"] { background: rgba(99, 102, 241, .25); }
+.sugerencias-pie { padding: 3px 10px; font-size: 11px; color: var(--suave); border-top: 1px solid var(--borde); }

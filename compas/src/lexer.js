@@ -1,5 +1,7 @@
 import { T, RESERVADAS } from './tokens.js';
 import { E, ACEPTACION, transicion } from './automata.js';
+import { TablaSimbolos } from './simbolos.js';
+import { reservadaParecida } from './sugerencias.js';
 
 // Lee el carácter COMPLETO en pos (un emoji ocupa 2 unidades UTF-16).
 function caracterEn(texto, pos) {
@@ -20,9 +22,12 @@ function calcularValor(tipo, lexema) {
   }
 }
 
+// Devuelve los tokens, los errores léxicos y la tabla de símbolos que crea esta fase:
+// cada ID se inserta en la tabla y su token guarda en `simbolo` el número de su fila.
 export function tokenizar(texto) {
   const tokens = [];
   const errores = [];
+  const tablaSimbolos = new TablaSimbolos();
   let pos = 0;
   let linea = 1, columna = 1;   // posición del PRÓXIMO carácter por consumir
 
@@ -58,8 +63,15 @@ export function tokenizar(texto) {
       if (tipo === T.ID && RESERVADAS.has(lexema)) tipo = RESERVADAS.get(lexema); // desempate
       avanzar(inicio, pos);
       if (tipo !== T.AUX_ESPACIO && tipo !== T.AUX_COMENTARIO) {
-        tokens.push({ tipo, lexema, linea: l0, columna: c0, inicio, fin: pos,
-                      valor: calcularValor(tipo, lexema) });
+        const token = { tipo, lexema, linea: l0, columna: c0, inicio, fin: pos, valor: calcularValor(tipo, lexema) };
+        if (tipo === T.ID) {
+          token.simbolo = tablaSimbolos.insertarIdentificador(token);   // apunta a su fila
+          // ¿Se parece a una reservada (compsa ~ compas)? Solo se anota: si es un error lo decide el
+          // sintáctico, porque `compsa` también podría ser un nombre válido.
+          const parecida = reservadaParecida(lexema);
+          if (parecida) token.parecida = parecida;
+        }
+        tokens.push(token);
       }
     } else {
       // Ningún patrón reconoce este carácter: error y seguir con el siguiente.
@@ -72,5 +84,5 @@ export function tokenizar(texto) {
   }
 
   tokens.push({ tipo: T.TK_FNA, lexema: '', linea, columna, inicio: texto.length, fin: texto.length, valor: null });
-  return { tokens, errores };
+  return { tokens, errores, tablaSimbolos };
 }

@@ -30,7 +30,7 @@ const DEVOLVER = 'Devolver token';
 export const ACCION = Object.freeze({
   PR_TEMPO: DEVOLVER, PR_COMPAS: DEVOLVER, PR_PATRON: DEVOLVER, PR_PISTA: DEVOLVER, PR_TOCAR: DEVOLVER,
   PR_REPETIR: DEVOLVER, PR_SILENCIO: DEVOLVER, PR_FORTE: DEVOLVER, PR_MEDIO: DEVOLVER, PR_SUAVE: DEVOLVER,
-  ID: 'Buscar el lexema en la tabla de reservadas: si está, devolver la palabra reservada; si no, devolver ID',
+  ID: 'Buscar el lexema en la tabla de reservadas: si está, devolver la palabra reservada; si no, insertarlo en la tabla de símbolos (si no estaba) y devolver ID con el número de su fila',
   LIT_NOTA: 'Devolver token con el lexema',
   LIT_FRACCION: 'Devolver token con numerador y denominador',
   LIT_TEMPO: 'Devolver token con el valor numérico',

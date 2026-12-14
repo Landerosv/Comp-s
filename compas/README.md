@@ -30,7 +30,7 @@ Requiere Node 18 o superior.
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Corre las 109 pruebas automáticas (`node --test`). |
+| `npm test` | Corre las 141 pruebas automáticas (`node --test`). |
 | `npm run web` | Abre la interfaz en <http://localhost:3000/web/> (hace falta el servidor: los módulos ES no cargan con doble clic). |
 | `node demo.mjs [archivo]` | Imprime los tokens de un archivo (por defecto `ejemplos/pieza.compas`). |
 | `npm run arbol -- [archivo]` | Imprime los errores y el árbol sintáctico. |
@@ -48,7 +48,7 @@ r.erroresLexicos;       // mensajes "Error léxico (línea L, columna C): ..."
 r.arbol;                // árbol sintáctico (siempre un Programa; puede contener nodos Error)
 r.erroresSintacticos;   // mensajes "Error sintáctico (línea L, columna C): ..."
 r.completo;             // true si no hubo errores sintácticos
-r.tablaSimbolos;        // { simbolos, sinDefinir } (ver «Tabla de símbolos»)
+r.tablaSimbolos;        // { simbolos, usos, sinDefinir } (ver «Tabla de símbolos»)
 ```
 
 ## Estructura
@@ -56,14 +56,17 @@ r.tablaSimbolos;        // { simbolos, sinDefinir } (ver «Tabla de símbolos»)
 ```
 src/
   tokens.js     tipos de token y tabla de palabras reservadas
-  clases.js     clases de carácter ([0-9], [a-z]...) sin RegExp
+  clases.js     clases de carácter ([0-9], [a-z]...)
   automata.js   estados, estados de aceptación y función de transición δ
   lexer.js      algoritmo: maximal munch, retroceso, línea/columna, errores
   traza.js      recorrido del AFD por lexema (estados, retroceso) y numeración q0..q20 del diagrama
   gramatica.js  la gramática de Compás como datos (única fuente de verdad)
   ll1.js        anulables, FIRST, FOLLOW, tabla M[A,a] y verificación LL(1)
   parser.js     descenso recursivo, árbol con atributos, recuperación de errores
-  simbolos.js   tabla de símbolos (se construye a partir del árbol)
+  simbolos.js   tabla de símbolos (la crea el léxico y la completa el sintáctico)
+  sugerencias.js  reservadas mal escritas: distancia de Damerau-Levenshtein y palabra cortada
+  autocompletar.js  qué sugerir en el editor según la palabra y el contexto
+  derivacion.js  árbol de derivación (reconstruido de la derivación por la izquierda que hace el parser)
   dibujo.js     distribución del árbol para dibujarlo (cuadros y líneas con coordenadas)
   arbol.js      árbol a texto (consola)
   index.js      tokenizar(), analizarSintactico() y analizar() (léxico + sintáctico + símbolos)
@@ -88,6 +91,10 @@ ejemplos/       pieza.compas
 - **Parser híbrido**: una función por no terminal (descenso recursivo), pero cada decisión se toma consultando la tabla M. Así la gramática y el parser no se pueden contradecir.
 - **Árbol con atributos** (`{tipo, atributos, hijos, linea, columna, inicio, fin}`): por ejemplo `Nota` trae letra, alteración, octava, duración y dinámica; `Tocar` trae la transposición con signo. El semántico no tendrá que releer tokens.
 - **Recuperación en modo pánico**: si una sentencia falla, se registra el error, se descartan tokens hasta un `;` (o el `}` que cierra el bloque) y se sigue, de modo que se reportan varios errores en una sola pasada. Lo descartado queda como nodo `Error`. Una declaración nueva (`patron`, `pista`, `compas`) dentro de un bloque indica que faltó un `}`.
+- **Reservadas mal escritas** (`compsa`, `comp`, `tocr`, `repetri`, `frote`…). El léxico no puede decidir que `compsa` es un error, porque también es un identificador válido (podría ser el nombre de un patrón). Por eso trabajan las dos fases:
+  1. El **léxico** devuelve `ID` y solo anota en el token si se parece a una reservada (`src/sugerencias.js`): distancia de Damerau-Levenshtein de 1 para reservadas de hasta 5 letras y de 2 para las más largas (cambiar, quitar, agregar o intercambiar dos letras vecinas), o la palabra cortada desde 3 letras (`comp`, `compa`).
+  2. El **sintáctico** decide con el contexto: si ese `ID` aparece donde no cabe un `ID` pero sí la reservada parecida, reporta **dos errores**, uno léxico (*'compsa' no es una palabra reservada; ¿quisiste decir 'compas'?*) y uno sintáctico (*se esperaba ... pero se encontró 'compsa'. ¿Quisiste decir 'compas'?*), y **sigue analizando como si dijera la reservada correcta**, así que el resto de la línea no produce errores en cascada. La fila que el léxico había creado para ese "identificador" se quita de la tabla de símbolos.
+  3. Donde sí va un nombre, no hay error: `pista pista1 { }` y `patron temp { }` son válidos. Una palabra que no se parece lo suficiente (`fuerte = 4/4;`) da el error sintáctico normal y se recupera en modo pánico.
 - **Sin errores en cascada**: el parser no ve los `AUX_ERROR` del lexer, y un error en la misma posición que el anterior no se vuelve a reportar.
 
 ## Árbol dibujado
@@ -96,25 +103,54 @@ La pestaña *Sintaxis* dibuja el árbol como diagrama SVG (vista *Dibujo*) o com
 
 Límite: con más de 1500 cuadros visibles se muestra la lista (dibujarlos haría lenta la página); con *Contraer todo* o los círculos se reduce lo visible.
 
+## Árbol sintáctico y árbol de derivación
+
+La pestaña *Sintaxis* muestra dos árboles (botones *Sintáctico* / *Derivación*), cada uno como dibujo o como lista:
+
+- **Árbol sintáctico (abstracto)**: lo que construye el parser para las siguientes fases. Solo tiene lo que importa (`Patron`, `Nota`, `Tocar`…) con sus atributos; no aparecen los no terminales auxiliares (`Declaraciones`, `MasEventos`…) ni la puntuación.
+- **Árbol de derivación (concreto)**: la gramática tal cual. Cada nodo interior es un **no terminal** con el número de la producción que se le aplicó (`P4`, igual que en la pestaña *Gramática*), sus hijos son exactamente los símbolos del lado derecho de esa producción, las hojas son los **tokens** y las producciones vacías aparecen como **ε**.
+
+Cómo se obtiene (`src/derivacion.js`): el parser es predictivo descendente, así que las producciones que elige con la tabla M, en orden, forman una **derivación por la izquierda**. El parser registra esa secuencia (cada producción elegida y cada token consumido) y el árbol se reconstruye con una pila, como un analizador LL(1) con pila: se saca el siguiente símbolo pendiente; si es no terminal se expande con la producción registrada, y si es terminal se empareja con el token consumido. Las pruebas verifican las dos propiedades que definen un árbol de derivación: cada nodo interior corresponde a una producción real y las hojas, de izquierda a derecha, son exactamente los tokens del programa.
+
+- Con un **error sintáctico**, el programa no pertenece al lenguaje y no existe un árbol de derivación completo: se muestra hasta el primer error y los símbolos que faltaban quedan como *sin derivar* (borde punteado rojo). Una reservada mal escrita que el parser corrigió (`compsa` → `compas`) no corta el árbol.
+- Los `AUX_ERROR` no forman parte de la derivación (el parser no los recibe).
+- Cada declaración, instrucción o evento agrega un nivel (`Declaraciones → Declaracion Declaraciones`). Con más de 1000 niveles el árbol de derivación no se construye (se avisa) para no volver lenta la página; el resto del análisis no cambia.
+
 ## Tabla de símbolos
 
-`src/simbolos.js` construye la tabla justo después del parser, recorriendo su árbol (`analizar()` la devuelve como `tablaSimbolos`): es el resultado del sintáctico y la entrada del semántico. Guarda cada nombre del programa con sus atributos. Con `ejemplos/pieza.compas` (`npm run simbolos`):
+`src/simbolos.js` define la tabla. Guarda cada nombre del programa con sus atributos, y la llenan dos fases, como en el esquema clásico de un compilador:
+
+1. **Léxico (crea la tabla).** Cada vez que reconoce un `ID`, lo busca en la tabla: si no está, lo inserta con su nombre y la posición de su primera aparición; si ya está, reutiliza su fila. El token `ID` guarda en `simbolo` el número de esa fila, es decir, apunta a la tabla (`<ID, 1>`). `tokenizar()` devuelve `{ tokens, errores, tablaSimbolos }`. En la pestaña Tokens, la columna Valor de cada `ID` muestra a qué fila apunta.
+2. **Sintáctico (la completa).** `analizarSintactico(tokens, tablaSimbolos)` recibe esa misma tabla y la llena conforme reconoce cada construcción: al leer `patron melodia` va a la fila a la que apunta el `ID` y escribe su tipo, ámbito y posición de declaración; al cerrar el patrón escribe su valor (la duración total). Lo mismo con las pistas. `tempo` y `compas` son palabras reservadas (el léxico no las inserta), así que el sintáctico agrega su fila cuando se les asigna valor. Cada `tocar` se anota como uso de la fila a la que apunta.
+3. **Semántico (la consulta).** Etapa siguiente.
+
+Al terminar el léxico, con `ejemplos/pieza.compas`, la tabla tiene solo los identificadores:
+
+```
+#  NOMBRE   TIPO  VALOR  ÁMBITO  RENGLÓN  COLUMNA
+1  melodia  —     —      —       5        8
+2  final    —     —      —       11       8
+3  piano    —     —      —       16       7
+```
+
+Al terminar el sintáctico (`npm run simbolos`):
 
 ```
 #  NOMBRE   TIPO         VALOR       ÁMBITO       RENGLÓN  COLUMNA
-1  tempo    tempo (bpm)  120         global       2        1
-2  compas   compás       4/4         global       3        1
-3  melodia  patrón       duración 2  global       5        8
-4  final    patrón       duración 1  global       11       8
-5  piano    pista        "Intro"     global       16       7
+1  melodia  patrón       duración 2  global       5        8
+2  final    patrón       duración 1  global       11       8
+3  piano    pista        "Intro"     global       16       7
+4  tempo    tempo (bpm)  120         global       2        1
+5  compas   compás       4/4         global       3        1
 6  tempo    tempo (bpm)  120 → 97.5  pista piano  22       5
 ```
 
-- **Nombres**: patrones (valor = duración total, en redondas), pistas (valor = título), y `tempo` y `compas`, a los que el programa asigna un valor.
-- **Ámbitos**: el global y uno por cada pista. Un `tempo = ...` dentro de una pista declara un tempo local de esa pista, que oculta al global solo ahí. Los `repetir` no abren ámbito porque no declaran nombres. Si un nombre se asigna varias veces en el mismo ámbito, hay una sola fila y vale la última asignación.
-- **Operaciones**: `insertar` y `buscar(tabla, nombre, ámbito)`, que busca primero en el ámbito indicado y, si no encuentra el nombre, en el global.
-- Además de las filas, la tabla guarda en `atributos` los datos en crudo para el semántico (la duración como fracción, el bpm como número) y en `usos` cada `tocar` con su ámbito, transposición y repeticiones.
-- Decisión: la tabla solo **registra**; no lanza errores. Un nombre declarado dos veces en el mismo ámbito conserva su primera declaración y las demás van a `redeclaraciones`; un `tocar` de un nombre que no está en la tabla va a `sinDefinir`. Que eso sea error lo decide el análisis semántico.
+- **Orden de las filas**: primero los identificadores, en el orden en que el léxico los encontró; después `tempo` y `compas`, que agrega el sintáctico.
+- **Ámbitos**: el global y uno por cada pista. Un `tempo = ...` dentro de una pista declara un tempo local de esa pista, que oculta al global solo ahí. Los `repetir` no abren ámbito porque no declaran nombres. Si `tempo` se asigna varias veces en el mismo ámbito, hay una sola fila y vale la última asignación.
+- **Renglón y columna**: los de la declaración. Si un nombre se usa antes de declararse, el léxico guarda su primera aparición y el sintáctico la cambia por la de la declaración.
+- **Operaciones**: insertar (léxico), completar (sintáctico) y `buscarSimbolo(tabla, nombre, ámbito)`, que busca primero en el ámbito indicado y, si no encuentra el nombre, en el global.
+- Además de las filas, la tabla guarda en `atributos` los datos en crudo para el semántico (la duración como fracción, el bpm como número) y en `usos` cada `tocar` con la fila a la que apunta, su ámbito, transposición y repeticiones.
+- Decisión: la tabla solo **registra**; no lanza errores. Un nombre que se usa pero nunca se declara se queda con tipo vacío (se muestra «(sin declarar)») y su uso va a `sinDefinir`. Un nombre declarado dos veces conserva su primera declaración y las demás van a `redeclaraciones`. Que eso sea error lo decide el análisis semántico.
 
 Funciones del analizador según la actividad: tokens → árbol (hecho), tabla de símbolos (hecho), reporte de errores (hecho), chequeo de tipos (por casilla, lo impone la gramática; lo demás es semántico) y código intermedio (etapa posterior).
 
@@ -123,15 +159,16 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 `npm run web` y abrir <http://localhost:3000/web/>. Usa los mismos módulos de `src/` que la consola, así que lo que se ve ahí es exactamente lo que hace el compilador.
 
 - **Editor** con resaltado por tipo de token, números de línea y subrayado de los errores léxicos y sintácticos. `Tab` / `Shift+Tab` sangran o quitan sangría (también varias líneas seleccionadas); `Esc` y luego `Tab` sale del editor.
+- **Autocompletado** (como VS Code): al escribir aparece una lista bajo el cursor; `Tab` o `Enter` acepta, `↑`/`↓` elige, `Esc` cierra y `Ctrl+Espacio` la abre a mano. Sugiere según el contexto: después de `tocar`, los patrones declarados (de la tabla de símbolos); después de `patron` o `pista`, nada (ahí se inventa un nombre); en los demás lugares, las palabras reservadas. Si la palabra es una reservada mal escrita (`compsa`), la primera opción es la corrección (✎ `compas`), y basta con poner el cursor sobre una palabra subrayada así para que la ofrezca. No sugiere dentro de comentarios ni cadenas. La lógica está en `src/autocompletar.js` (sin DOM, con pruebas); aceptar una sugerencia se puede deshacer con `Ctrl+Z`.
 - **Barra de estado**: indica si el programa es válido o cuántos errores tiene, muestra el primero (clic para ir a él) y la línea y columna del cursor.
 - **Archivos**: *Abrir* (`Ctrl+O`) o arrastrar un `.compas` sobre el editor; *Guardar* (`Ctrl+S`) lo descarga. El código se guarda solo en el navegador y se recupera al volver a abrir la página.
-- **Pestañas** (navegables con las flechas del teclado): *Tokens*, *Sintaxis* (entrada del parser y árbol), *Símbolos*, *Gramática* (producciones, FIRST/FOLLOW y tabla M calculadas en vivo), *Errores* y *Autómata* (tabla de transición). Clic en cualquier fila, nodo o error para seleccionarlo en el código.
+- **Pestañas** (navegables con las flechas del teclado): *Tokens*, *Sintaxis* (entrada del parser, árbol sintáctico y árbol de derivación), *Símbolos*, *Gramática* (producciones, FIRST/FOLLOW y tabla M calculadas en vivo), *Errores* y *Autómata* (tabla de transición). Clic en cualquier fila, nodo o error para seleccionarlo en el código.
 - **Autómata**: dibuja el AFD léxico completo (q0 a q20) y muestra el recorrido de cada lexema del código: los estados que visita, el estado que lo acepta y, si leyó caracteres de más, el retroceso (línea punteada naranja) y el estado donde se atoró. Debajo aparece la traza paso a paso (estado, carácter, siguiente estado). Con *Todo el código* el grosor de cada transición indica cuántas veces se usó. *▶ Reproducir* anima la lectura carácter por carácter y pasa al siguiente lexema; *Seguir el cursor* traza el lexema donde está el cursor; *Ampliar* muestra el diagrama en pantalla completa. La traza sale de `src/traza.js`, que usa la misma función δ que el lexer (las pruebas verifican que coinciden token por token y que las aristas dibujadas son exactamente las de δ).
 - **Tema claro/oscuro**: sigue al sistema; el botón ◐ lo cambia y se recuerda.
 
 ## Pruebas
 
-`npm test` ejecuta 109 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar, la traza del autómata, la tabla de símbolos (ámbitos y búsqueda local → global, usos, repeticiones anidadas, redeclarados y sin definir) y la distribución del árbol dibujado (sin solapes, padre centrado, colapsar).
+`npm test` ejecuta 141 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar, la traza del autómata, la tabla de símbolos (ámbitos y búsqueda local → global, usos, repeticiones anidadas, redeclarados y sin definir), las reservadas mal escritas (sugerencia, los dos errores, recuperación y nombres parecidos que sí son válidos), el autocompletado (contexto, correcciones, comentarios y cadenas), el árbol de derivación (cada nodo es una producción real, sus hojas son exactamente los tokens, también en 500 programas generados al azar; corte en el primer error; programas enormes) y la distribución del árbol dibujado (sin solapes, padre centrado, colapsar).
 
 ## Límites conocidos y decisiones abiertas
 
@@ -140,4 +177,4 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 - **`silencio` puede ir dentro de una lista con comas** (`C4 1/4, silencio 1/4;`). Es una ampliación de la gramática; se revierte con dos líneas en `gramatica.js`.
 - **Máximo 200 `repetir` anidados.** El parser es recursivo y sin tope agotaría la pila; pasado el límite se reporta un error normal.
 - **Pendiente del semántico:** patrones no definidos o repetidos, que los patrones sumen compases enteros, dinámicas incoherentes como `forte < suave`.
-- **RegExp:** `src/` no usa ninguna. Solo `tabla.mjs` tiene una, para dar formato a las etiquetas del diagrama (pendiente confirmar con la maestra si está permitido).
+

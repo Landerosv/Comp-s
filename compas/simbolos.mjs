@@ -5,7 +5,8 @@ import { analizar } from './src/index.js';
 const { tablaSimbolos: t, erroresSintacticos } = analizar(readFileSync(process.argv[2] ?? 'ejemplos/pieza.compas', 'utf8'));
 
 const cab = ['#', 'NOMBRE', 'TIPO', 'VALOR', 'ÁMBITO', 'RENGLÓN', 'COLUMNA'];
-const filas = t.simbolos.map((s) => [s.numero, s.nombre, s.tipo, s.valor, s.ambito, s.renglon, s.columna].map(String));
+const filas = t.simbolos.map((s) => [s.numero, s.nombre, s.tipo ?? '(sin declarar)', s.valor ?? '—', s.ambito ?? '—',
+  s.renglon, s.columna].map(String));
 const ancho = cab.map((h, i) => Math.max(h.length, ...filas.map((f) => f[i].length)));
 const linea = (f) => f.map((x, i) => x.padEnd(ancho[i])).join('  ').trimEnd();
 

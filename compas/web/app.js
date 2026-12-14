@@ -1,5 +1,6 @@
 // Interfaz web de Compás (léxico + sintáctico). Usa los mismos módulos que la línea de comandos.
 import { analizar as analizarTodo, ACCION } from '../src/index.js';
+import { sugerir } from '../src/autocompletar.js';
 import { GRAMATICA } from '../src/gramatica.js';
 import { distribuirArbol, contarVisibles, MAX_NODOS_DIBUJO } from '../src/dibujo.js';
 import { analizarGramatica, EPS } from '../src/ll1.js';
@@ -150,12 +151,16 @@ function nodoDOM(n) {
     el.append(fila);
     el.addEventListener('click', () => seleccionar(n));
   }
-  if (esError) el.classList.add('nodo-error');
+  if (esError || n.clase === 'pendiente') el.classList.add('nodo-error');
   return el;
 }
 // ---- Árbol dibujado (SVG) ----
 const SVG = 'http://www.w3.org/2000/svg';
 let ultimoArbol = null;
+let ultimaDerivacion = null;            // { arbol, completo, producciones }
+let ultimoCompleto = false;
+let tipoArbol = 'sintactico';           // 'sintactico' (abstracto) o 'derivacion'
+const arbolActual = () => (tipoArbol === 'derivacion' ? ultimaDerivacion?.arbol : ultimoArbol) ?? null;
 let vista = 'dibujo';
 const colapsados = new Set();           // rutas de nodos con el subárbol oculto
 let rutaSeleccionada = null;
@@ -191,7 +196,7 @@ function svgArbol(arbol) {
     const n = c.nodo;
     const grupo = el('g', { class: `d-nodo d-${c.familia}${c.ruta === rutaSeleccionada ? ' sel' : ''}`,
                             transform: `translate(${c.x},${c.y})`, tabindex: '0' });
-    grupo.append(el('title', {}, `${n.tipo} [${n.linea}:${n.columna}]`));
+    grupo.append(el('title', {}, `${n.atributos.regla ?? n.tipo} [${n.linea}:${n.columna}]`));
     grupo.append(el('rect', { width: c.w, height: c.h, rx: 7 }));
     grupo.append(el('text', { class: 'd-tipo', x: c.w / 2, y: 18, 'text-anchor': 'middle' }, c.l1));
     grupo.append(el('text', { class: 'd-res', x: c.w / 2, y: 34, 'text-anchor': 'middle' }, c.l2));
@@ -220,7 +225,11 @@ function svgArbol(arbol) {
 
 // Muestra el árbol en la vista elegida; si es demasiado grande para SVG, cae a la lista.
 function pintarArbol() {
-  const arbol = ultimoArbol;
+  const arbol = arbolActual();
+  $('arbol-sintactico').classList.toggle('activa', tipoArbol === 'sintactico');
+  $('arbol-derivacion').classList.toggle('activa', tipoArbol === 'derivacion');
+  $('arbol-sintactico').setAttribute('aria-pressed', String(tipoArbol === 'sintactico'));
+  $('arbol-derivacion').setAttribute('aria-pressed', String(tipoArbol === 'derivacion'));
   $('vista-dibujo').classList.toggle('activa', vista === 'dibujo');
   $('vista-lista').classList.toggle('activa', vista === 'lista');
   $('vista-dibujo').setAttribute('aria-pressed', String(vista === 'dibujo'));
@@ -245,6 +254,29 @@ function pintarArbol() {
     caja.scrollLeft = centrarRaiz ? Math.max(0, geometria.raizX * factorActual - caja.clientWidth / 2) : izq;
     centrarRaiz = false;
   } else contenedorArbol.append(nodoDOM(arbol));
+}
+
+function actualizarEstadoArbol() {
+  const arbol = ultimoArbol, d = ultimaDerivacion;
+  if (tipoArbol === 'derivacion') {
+    if (!d) { estadoSintaxis.textContent = 'No se pudo construir el árbol de derivación.'; return; }
+    if (d.demasiado) {
+      estadoSintaxis.textContent = 'El programa es demasiado grande para mostrar su árbol de derivación ' +
+        '(más de 1000 niveles: cada declaración, instrucción o evento agrega uno). El árbol sintáctico sí se muestra.';
+      return;
+    }
+    estadoSintaxis.textContent = d.completo
+      ? `Árbol de derivación: ${d.producciones} producciones aplicadas (derivación por la izquierda).` +
+        (ultimoCompleto ? '' : ' Incluye las reservadas mal escritas ya corregidas.')
+      : `Árbol de derivación parcial: llega hasta el primer error sintáctico; lo que sigue queda «sin derivar».`;
+  } else if (arbol) {
+    const nErr = contarNodosError(arbol);
+    estadoSintaxis.textContent = ultimoCompleto
+      ? `Árbol completo: ${arbol.hijos.length} declaraciones, sin errores sintácticos.`
+      : `Árbol parcial: ${nErr} nodo${nErr === 1 ? '' : 's'} Error donde se descartaron tokens al recuperarse.`;
+  } else {
+    estadoSintaxis.textContent = 'No se pudo construir el árbol.';
+  }
 }
 
 const contarNodosError = (n) => (n.tipo === 'Error' ? 1 : 0) + n.hijos.reduce((a, h) => a + contarNodosError(h), 0);
@@ -289,8 +321,10 @@ function mostrarSimbolos(tabla) {
   const tb = document.createElement('tbody');
   for (const s of tabla.simbolos) {
     const tr = document.createElement('tr');
-    tr.append(celda(String(s.numero)), celda(s.nombre, 'cat-id'), celda(s.tipo), celda(s.valor),
-              celda(s.ambito), celda(String(s.renglon)), celda(String(s.columna)));
+    // Una fila con tipo null la insertó el léxico y el sintáctico nunca encontró su declaración.
+    tr.append(celda(String(s.numero)), celda(s.nombre, 'cat-id'), celda(s.tipo ?? '(sin declarar)'),
+              celda(s.valor ?? '—'), celda(s.ambito ?? '—'), celda(String(s.renglon)), celda(String(s.columna)));
+    if (s.tipo === null) tr.classList.add('sin-declarar');
     if (s.redeclaraciones.length) {
       tr.classList.add('aviso');
       tr.title = s.redeclaraciones.map((r) => `'${s.nombre}' se declara otra vez (${r.tipo}) en ${r.renglon}:${r.columna}`).join('\n');
@@ -330,11 +364,14 @@ const vistaAutomata = crearVistaAutomata({
   },
 });
 
+let ultimoAnalisis = null;              // lo usa el autocompletado
 function analizar() {
   numerarLineas();
   const r = analizarTodo(editor.value);
+  ultimoAnalisis = r;
   const { tokens, arbol, completo } = r;
   const errores = r.erroresLexicos;
+  const detallesLex = r.detallesLexicos;        // cada error léxico con su posición
   const erroresSint = r.erroresSintacticos;
   const detalles = r.detallesSintacticos;
   // Un token del lexer se subraya si ahí falló el sintáctico (el EOF no tiene texto que subrayar).
@@ -344,24 +381,24 @@ function analizar() {
   for (const t of tokens) {
     const tr = document.createElement('tr');
     const cat = categoria(t.tipo);
-    if (cat === 'err') tr.className = 'err';
+        if (cat === 'err') tr.className = 'err';
     tr.append(
       celda(`${t.linea}:${t.columna}`),
       celda(t.tipo, cat),
       celda(t.lexema === '' ? '—' : t.lexema),
-      celda(mostrarValor(t.valor)),
+      // un ID apunta a su fila de la tabla de símbolos;
+      celda(t.simbolo ? `→ fila ${t.simbolo}` : mostrarValor(t.valor)),
       celda(ACCION[t.tipo], 'accion'),
     );
     tr.addEventListener('click', () => seleccionar(t));
     cuerpo.append(tr);
   }
 
-  // Los mensajes de error van en el mismo orden que los tokens AUX_ERROR.
-  const tokensError = tokens.filter((t) => t.tipo === 'AUX_ERROR');
+  // Errores léxicos (símbolos inesperados y reservadas mal escritas), cada uno con su posición.
   listaErrores.replaceChildren();
   errores.forEach((mensaje, i) => {
-    const li = itemError(mensaje, tokensError[i]);
-    li.addEventListener('click', () => seleccionar(tokensError[i]));
+    const li = itemError(mensaje, detallesLex[i]);
+    li.addEventListener('click', () => seleccionar(detallesLex[i]));
     listaErrores.append(li);
   });
   cajaErrores.hidden = errores.length === 0;
@@ -381,15 +418,10 @@ function analizar() {
 
   // Árbol sintáctico
   ultimoArbol = arbol;
+  ultimaDerivacion = r.derivacion;
+  ultimoCompleto = completo;
   pintarArbol();
-  if (arbol) {
-    const nErr = contarNodosError(arbol);
-    estadoSintaxis.textContent = completo
-      ? `Árbol completo: ${arbol.hijos.length} declaraciones, sin errores sintácticos.`
-      : `Árbol parcial: ${nErr} nodo${nErr === 1 ? '' : 's'} Error donde se descartaron tokens al recuperarse.`;
-  } else {
-    estadoSintaxis.textContent = 'No se pudo construir el árbol.';
-  }
+  actualizarEstadoArbol();
 
   vistaAutomata.actualizar(editor.value);
   if (!$('panel-automata').hidden) vistaAutomata.mostrar();
@@ -407,7 +439,7 @@ function analizar() {
   const estado = $('estado-analisis');
   estado.className = 'estado ' + (total ? 'mal' : 'ok');
   estado.textContent = total ? `✖ ${total} error${total === 1 ? '' : 'es'}` : '✔ Sin errores';
-  const primero = [...tokensError.map((t, i) => ({ pos: t, msg: errores[i] })),
+  const primero = [...detallesLex.map((d, i) => ({ pos: d, msg: errores[i] })),
                    ...detalles.map((d, i) => ({ pos: d, msg: erroresSint[i] }))]
     .sort((a, b) => a.pos.inicio - b.pos.inicio)[0];
   primerError = primero?.pos ?? null;
@@ -442,9 +474,107 @@ $('estado-analisis').addEventListener('click', () => activar($('tab-errores')));
 $('estado-mensaje').addEventListener('click', () => { if (primerError) seleccionar(primerError); });
 
 const CLAVE_CODIGO = 'compas-codigo';
-editor.addEventListener('input', () => {
+editor.addEventListener('input', (e) => {
   analizar();
   try { localStorage.setItem(CLAVE_CODIGO, editor.value); } catch { /* almacenamiento no disponible */ }
+  // Autocompletado: se abre al escribir letras; al borrar se actualiza si ya estaba abierto.
+  if (aceptandoSugerencia) return;
+  if (e.inputType === 'insertText' && /^[A-Za-z0-9_]$/.test(e.data ?? '')) mostrarSugerencias();
+  else if (e.inputType === 'deleteContentBackward' && sugerencia) mostrarSugerencias();
+  else ocultarSugerencias();
+});
+
+// ---- Autocompletado (como VS Code): lista bajo el cursor; Tab o Enter acepta, ↑↓ elige, Esc cierra ----
+// Al escribir sugiere palabras reservadas (o, después de `tocar`, tus patrones). Si el cursor queda sobre
+// una reservada mal escrita (subrayada como error), ofrece la corrección. Ctrl+Espacio la abre a mano.
+const cajaSugerencias = $('sugerencias'), listaSugerencias = $('sugerencias-lista');
+let sugerencia = null;                  // { inicio, fin, palabra, opciones, elegida } o null si está cerrada
+let aceptandoSugerencia = false;
+let anchoLetra = 0;
+
+function mostrarSugerencias(opciones = {}) {
+  const a = editor.selectionStart;
+  const s = a === editor.selectionEnd && ultimoAnalisis ? sugerir(editor.value, a, ultimoAnalisis, opciones) : null;
+  if (!s) { ocultarSugerencias(); return; }
+  sugerencia = { ...s, elegida: 0 };
+  listaSugerencias.replaceChildren(...s.opciones.map((o, i) => {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'option');
+    li.className = o.clase;
+    const texto = document.createElement('b'); texto.textContent = o.texto;
+    const detalle = document.createElement('small'); detalle.textContent = o.detalle;
+    li.append(texto, detalle);
+    li.addEventListener('mousedown', (ev) => { ev.preventDefault(); aceptarSugerencia(i); });   // sin quitar el foco al editor
+    return li;
+  }));
+  marcarElegida();
+  cajaSugerencias.hidden = false;
+  colocarSugerencias();
+}
+
+function ocultarSugerencias() {
+  sugerencia = null;
+  cajaSugerencias.hidden = true;
+}
+
+function marcarElegida() {
+  [...listaSugerencias.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === sugerencia.elegida)));
+  listaSugerencias.children[sugerencia.elegida]?.scrollIntoView({ block: 'nearest' });
+}
+
+function aceptarSugerencia(i = sugerencia.elegida) {
+  const { inicio, fin, opciones } = sugerencia;
+  ocultarSugerencias();
+  editor.setSelectionRange(inicio, fin);
+  aceptandoSugerencia = true;
+  try { insertar(opciones[i].texto); } finally { aceptandoSugerencia = false; }
+}
+
+// La lista se pone bajo el inicio de la palabra (arriba si no cabe abajo).
+function colocarSugerencias() {
+  if (!anchoLetra) {
+    const lienzo = document.createElement('canvas').getContext('2d');
+    lienzo.font = getComputedStyle(editor).font;
+    anchoLetra = lienzo.measureText('M'.repeat(100)).width / 100;
+  }
+  const antes = editor.value.slice(0, sugerencia.inicio).split('\n');
+  const columna = antes.at(-1).replace(/\t/g, '    ').length;
+  const x = 10 + columna * anchoLetra - editor.scrollLeft;
+  const yLinea = 10 + (antes.length - 1) * ALTO_LINEA - editor.scrollTop;
+  const alto = cajaSugerencias.offsetHeight;
+  const y = yLinea + ALTO_LINEA + alto <= editor.clientHeight ? yLinea + ALTO_LINEA : Math.max(0, yLinea - alto);
+  cajaSugerencias.style.left = `${Math.max(0, Math.min(x, editor.clientWidth - cajaSugerencias.offsetWidth))}px`;
+  cajaSugerencias.style.top = `${y}px`;
+}
+
+// Se registra en fase de captura para atender Tab/Enter/Esc antes que la sangría con Tab.
+editor.addEventListener('keydown', (e) => {
+  if (e.key === ' ' && e.ctrlKey) { e.preventDefault(); mostrarSugerencias({ forzar: true }); return; }
+  if (!sugerencia) return;
+  const n = sugerencia.opciones.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    sugerencia.elegida = (sugerencia.elegida + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+    marcarElegida();
+  } else if ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') aceptarSugerencia();
+  else if (e.key === 'Escape') ocultarSugerencias();
+  else return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
+editor.addEventListener('blur', ocultarSugerencias);
+editor.addEventListener('scroll', () => { if (sugerencia) colocarSugerencias(); });
+editor.addEventListener('mousedown', ocultarSugerencias);
+
+// Al poner el cursor (clic o flechas) sobre una reservada mal escrita, ofrece la corrección.
+document.addEventListener('selectionchange', () => {
+  if (document.activeElement !== editor || aceptandoSugerencia) return;
+  const a = editor.selectionStart;
+  if (sugerencia) {
+    if (a !== editor.selectionEnd || a < sugerencia.inicio || a > sugerencia.inicio + sugerencia.palabra.length + 1) ocultarSugerencias();
+    return;
+  }
+  const t = ultimoAnalisis?.tokens.find((x) => x.sugerencia && x.inicio <= a && a <= x.fin);
+  if (t) setTimeout(() => { if (!sugerencia) mostrarSugerencias({ soloCorreccion: true }); });
 });
 
 // Inserta texto como si se tecleara (conserva Ctrl+Z); si el navegador no lo permite, lo reemplaza a mano.
@@ -577,10 +707,28 @@ $('btn-expandir').addEventListener('click', () => {
 $('btn-contraer').addEventListener('click', () => {
   colapsados.clear();
   // se ocultan los hijos de cada declaración: quedan la raíz y las declaraciones
-  (ultimoArbol?.hijos ?? []).forEach((h, i) => { if (h.hijos.length) colapsados.add(String(i)); });
+  if (tipoArbol === 'derivacion') {
+    (function recorrer(n, ruta) {
+      if (n.tipo === 'Declaracion' && n.hijos.length) { colapsados.add(ruta); return; }
+      n.hijos.forEach((h, i) => recorrer(h, ruta === '' ? String(i) : `${ruta}.${i}`));
+    })(ultimaDerivacion?.arbol ?? { hijos: [] }, '');
+  } else {
+    (ultimoArbol?.hijos ?? []).forEach((h, i) => { if (h.hijos.length) colapsados.add(String(i)); });
+  }
   contenedorArbol.querySelectorAll('details').forEach((d, i) => { d.open = i === 0; });
   pintarArbol();
 });
+for (const [id, t] of [['arbol-sintactico', 'sintactico'], ['arbol-derivacion', 'derivacion']]) {
+  $(id).addEventListener('click', () => {
+    if (tipoArbol === t) return;
+    tipoArbol = t;
+    colapsados.clear();                 // las rutas de un árbol no sirven para el otro
+    rutaSeleccionada = null;
+    centrarRaiz = true;
+    pintarArbol();
+    actualizarEstadoArbol();
+  });
+}
 for (const [id, v] of [['vista-dibujo', 'dibujo'], ['vista-lista', 'lista']]) {
   $(id).addEventListener('click', () => { vista = v; centrarRaiz = true; pintarArbol(); });
 }

@@ -17,6 +17,11 @@ const corto = (s, max) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
 // Segunda línea del cuadro: lo más importante del nodo en poco espacio.
 export function resumenNodo(n) {
   const a = n.atributos;
+  // Árbol de derivación: no terminal -> número de producción; terminal -> su lexema.
+  if (n.clase === 'nt') return a.produccion ? `P${a.produccion}` : '';
+  if (n.clase === 't') return a.lexema;
+  if (n.clase === 'eps') return '';
+  if (n.clase === 'pendiente') return 'sin derivar';
   switch (n.tipo) {
     case 'Programa': return `${n.hijos.length} declaraciones`;
     case 'DeclTempo': return `${a.bpm} bpm`;
@@ -35,7 +40,8 @@ export function resumenNodo(n) {
 }
 
 // Clase de color por familia de nodo.
-export function familiaNodo(tipo) {
+export function familiaNodo(tipo, nodo) {
+  if (nodo?.clase) return { nt: 'nt', t: 'term', eps: 'eps', pendiente: 'pendiente' }[nodo.clase];   // árbol de derivación
   if (tipo === 'Error') return 'error';
   if (tipo === 'Programa') return 'programa';
   if (tipo === 'Patron') return 'patron';
@@ -82,7 +88,7 @@ export function distribuirArbol(raiz, colapsados = new Set()) {
     const caja = { nodo: m.nodo, ruta: m.ruta, l1: m.l1, l2: m.l2, w: m.ancho, h: alto,
                    x: centro - m.ancho / 2, y: m.profundidad * (alto + nivel),
                    colapsable: m.colapsable, colapsado: m.colapsado, ocultos: m.ocultos,
-                   familia: familiaNodo(m.nodo.tipo) };
+                   familia: familiaNodo(m.nodo.tipo, m.nodo) };
     nodos.push(caja);
     let x = izq + (m.subAncho - m.anchoHijos) / 2;
     const colocados = [];
