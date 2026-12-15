@@ -240,13 +240,11 @@ class AnalizadorSintactico {
       case T.PR_TEMPO: {
         this.consumir(T.PR_TEMPO); this.consumir(T.OP_ASIGNA);
         const v = this.consumir(T.LIT_TEMPO); this.consumir(T.DEL_PUNTO_COMA);
-        this.tabla.registrarPredefinida('tempo', ini);
         return this.crear('DeclTempo', ini, { bpm: v.valor });
       }
       case T.PR_COMPAS: {
         this.consumir(T.PR_COMPAS); this.consumir(T.OP_ASIGNA);
         const f = this.consumir(T.LIT_FRACCION); this.consumir(T.DEL_PUNTO_COMA);
-        this.tabla.registrarPredefinida('compas', ini);
         return this.crear('DeclCompas', ini, { numerador: f.valor.numerador, denominador: f.valor.denominador });
       }
       case T.PR_PATRON: {
@@ -368,7 +366,6 @@ class AnalizadorSintactico {
         const desde = this.consumir(T.LIT_TEMPO).valor;
         const hasta = this.cambioTempo();
         this.consumir(T.DEL_PUNTO_COMA);
-        this.tabla.registrarPredefinida('tempo', ini);
         return this.crear('CambioTempo', ini, { desde, hasta });
       }
       default: throw new Error(`instrPista: alternativa sin manejar (${alt[0]})`);

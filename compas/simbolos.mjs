@@ -6,7 +6,7 @@ const { tablaSimbolos: t, erroresSintacticos } = analizar(readFileSync(process.a
 
 const cab = ['#', 'NOMBRE', 'TIPO', 'RENGLÓN', 'COLUMNA'];
 const filas = t.simbolos.map((s) => [s.numero, s.nombre, s.tipo ?? '(sin declarar)',
-  s.renglon, s.columna].map(String));
+  s.renglon ?? '—', s.columna ?? '—'].map(String));
 const ancho = cab.map((h, i) => Math.max(h.length, ...filas.map((f) => f[i].length)));
 const linea = (f) => f.map((x, i) => x.padEnd(ancho[i])).join('  ').trimEnd();
 

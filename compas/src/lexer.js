@@ -1,4 +1,4 @@
-import { T, RESERVADAS } from './tokens.js';
+import { T } from './tokens.js';
 import { E, ACEPTACION, transicion } from './automata.js';
 import { TablaSimbolos } from './simbolos.js';
 import { reservadaParecida } from './sugerencias.js';
@@ -23,7 +23,7 @@ function calcularValor(tipo, lexema) {
 }
 
 // Devuelve los tokens, los errores léxicos y la tabla de símbolos que crea esta fase:
-// cada ID se inserta en la tabla y su token guarda en `simbolo` el número de su fila.
+// cada lexema distinto se inserta en la tabla; el token ID guarda en `simbolo` el número de su fila.
 export function tokenizar(texto) {
   const tokens = [];
   const errores = [];
@@ -60,12 +60,18 @@ export function tokenizar(texto) {
       pos = ultimo.fin;                      // RETROCESO al último estado de aceptación
       let tipo = ultimo.tipo;
       const lexema = texto.slice(inicio, pos);
-      if (tipo === T.ID && RESERVADAS.has(lexema)) tipo = RESERVADAS.get(lexema); // desempate
+      // Todo lexema se consulta en la tabla de símbolos y se inserta si no estaba. Con forma de
+      // identificador, la fila dice si es una palabra reservada (se devuelve su token) o un identificador.
+      let fila = null;
+      if (tipo !== T.AUX_ESPACIO && tipo !== T.AUX_COMENTARIO) {
+        fila = tablaSimbolos.consultar({ tipo, lexema, linea: l0, columna: c0, inicio, fin: pos });
+        if (tipo === T.ID) tipo = fila.token;
+      }
       avanzar(inicio, pos);
       if (tipo !== T.AUX_ESPACIO && tipo !== T.AUX_COMENTARIO) {
         const token = { tipo, lexema, linea: l0, columna: c0, inicio, fin: pos, valor: calcularValor(tipo, lexema) };
         if (tipo === T.ID) {
-          token.simbolo = tablaSimbolos.insertarIdentificador(token);   // apunta a su fila
+          token.simbolo = fila.numero;                               // apunta a su fila
           // ¿Se parece a una reservada (compsa ~ compas)? Solo se anota: si es un error lo decide el
           // sintáctico, porque `compsa` también podría ser un nombre válido.
           const parecida = reservadaParecida(lexema);

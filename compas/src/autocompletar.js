@@ -2,7 +2,7 @@
 //
 //
 // Contexto (mirando el token anterior a la palabra):
-//   - después de `tocar`          -> los patrones declarados (tabla de símbolos)
+//   - después de `tocar`          -> los patrones declarados (del árbol sintáctico)
 //   - después de `patron`/`pista` -> nada: ahí el usuario está inventando un nombre
 //   - en cualquier otro lugar     -> las palabras reservadas
 // Además, si la palabra es una reservada mal escrita (compsa), la primera opción es la corrección.
@@ -54,8 +54,9 @@ const esPrefijo = (palabra, candidato) => candidato.startsWith(palabra);
 function candidatos(anterior, analisis) {
   if (anterior?.tipo === 'PR_PATRON' || anterior?.tipo === 'PR_PISTA') return [];
   if (anterior?.tipo === 'PR_TOCAR') {
-    return analisis.tablaSimbolos.simbolos.filter((s) => s.tipo === 'patrón')
-      .map((s) => ({ texto: s.nombre, detalle: 'patrón', clase: 'patron' }));
+    // Los patrones declarados, tomados del árbol sintáctico (sin repetir nombres).
+    const nombres = new Set((analisis.arbol?.hijos ?? []).filter((n) => n.tipo === 'Patron').map((n) => n.atributos.nombre));
+    return [...nombres].map((nombre) => ({ texto: nombre, detalle: 'patrón', clase: 'patron' }));
   }
   return [...RESERVADAS.keys()].sort().map((p) => ({ texto: p, detalle: USO[p] ?? 'palabra reservada', clase: 'reservada' }));
 }

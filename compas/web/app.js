@@ -310,6 +310,8 @@ function mostrarEntradaParser(tokens) {
 }
 
 // ---- Tabla de símbolos ----
+const claseSimbolo = (tipo) => tipo === 'palabra reservada' ? 'cat-pr' : tipo?.startsWith('literal') ? 'cat-lit'
+  : tipo === 'operador' ? 'cat-op' : tipo === 'delimitador' ? 'cat-del' : 'cat-id';
 function mostrarSimbolos(tabla) {
   const t = $('tabla-simbolos');
   t.replaceChildren();
@@ -322,14 +324,15 @@ function mostrarSimbolos(tabla) {
   for (const s of tabla.simbolos) {
     const tr = document.createElement('tr');
     // Una fila con tipo null la insertó el léxico y el sintáctico nunca encontró su declaración.
-    tr.append(celda(String(s.numero)), celda(s.nombre, 'cat-id'), celda(s.tipo ?? '(sin declarar)'),
-              celda(String(s.renglon)), celda(String(s.columna)));
+    // Las palabras reservadas que no aparecen en el programa no tienen renglón ni columna.
+    tr.append(celda(String(s.numero)), celda(s.nombre, claseSimbolo(s.tipo)),
+              celda(s.tipo ?? '(sin declarar)'), celda(String(s.renglon ?? '—')), celda(String(s.columna ?? '—')));
     if (s.tipo === null) tr.classList.add('sin-declarar');
     if (s.redeclaraciones.length) {
       tr.classList.add('aviso');
       tr.title = s.redeclaraciones.map((r) => `'${s.nombre}' se declara otra vez (${r.tipo}) en ${r.renglon}:${r.columna}`).join('\n');
     }
-    tr.addEventListener('click', () => seleccionar(s));
+    if (s.inicio !== null) tr.addEventListener('click', () => seleccionar(s));
     tb.append(tr);
   }
   t.append(tb);
@@ -345,7 +348,7 @@ function mostrarSimbolos(tabla) {
   $('sin-definir-caja').hidden = tabla.sinDefinir.length === 0;
   const k = tabla.simbolos.length;
   $('simbolos-estado').textContent = k
-    ? `${k} símbolo${k === 1 ? '' : 's'} en la tabla.` : 'La tabla está vacía: el programa no declara nada.';
+    ? `${k} símbolo${k === 1 ? '' : 's'} en la tabla.` : 'La tabla está vacía: el programa no tiene lexemas.';
 }
 
 // ---- Autómata: el lexema que se traza se resalta en el editor (sin quitarle el foco a la pestaña) ----

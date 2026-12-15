@@ -170,6 +170,6 @@ test('bpm incompleto: 120bp → entero + ID', () => {
 test('cada tipo de token tiene su acción (columna Acción de la tabla de tokens)', async () => {
   const { T, ACCION } = await import('../src/index.js');
   for (const tipo of Object.values(T)) assert.ok(ACCION[tipo], `falta la acción de ${tipo}`);
-  assert.equal(ACCION.PR_TEMPO, 'Devolver token');
+  assert.equal(ACCION.PR_TEMPO, 'Insertar en la tabla de símbolos y devolver token');
   assert.equal(ACCION.AUX_COMENTARIO, 'Ignorar');
 });

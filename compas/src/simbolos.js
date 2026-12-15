@@ -1,21 +1,38 @@
 // Tabla de símbolos de Compás.
 //
-// Guarda cada NOMBRE del programa:
+// Guarda cada LEXEMA distinto del programa (una fila por lexema, con su primera aparición):
 //
 //   # | Nombre | Tipo | Renglón | Columna
 //
 // Quién la llena:
 //
-//   1. LÉXICO. Crea la tabla. Cada vez que reconoce un ID, lo busca: si no está lo inserta (solo con
-//      su nombre y la posición de su primera aparición) y si ya está reutiliza su fila. El token ID
-//      lleva en `simbolo` el número de esa fila, es decir, apunta a la tabla: <ID, 3>.
+//   1. LÉXICO. Crea la tabla vacía. Con cada lexema que reconoce (todo lo que cumple un patrón)
+//      consulta la tabla: si ya está, lo reutiliza; si no, lo inserta con la posición de su primera
+//      aparición. Los espacios, los comentarios y los errores léxicos no entran.
+//      - Forma de identificador: si es una palabra reservada entra como tal y se devuelve su token;
+//        si no, es un identificador (tipo vacío hasta que el sintáctico encuentre su declaración). El
+//        token ID lleva en `simbolo` el número de su fila, es decir, apunta a la tabla: <ID, 3>.
+//      - Literales, operadores y delimitadores: entran con su categoría como tipo
+//        (literal nota, operador, delimitador, ...).
 //   2. SINTÁCTICO. Recibe la tabla y la completa conforme reconoce cada construcción:
 //      - `patron melodia { ... }`  -> la fila de melodia: tipo patrón, posición de la declaración.
 //      - `pista piano "Intro" { }` -> la fila de piano: tipo pista.
-//      - `tempo = 120bpm;` y `compas = 4/4;` -> inserta tempo y compas la primera vez que aparecen
-//        (son palabras reservadas, no ID, así que el léxico no las inserta).
 //      - `tocar melodia;` -> anota un uso de la fila de melodia.
 //   3. SEMÁNTICO (etapa siguiente). Consulta la tabla: nombres sin declarar, redeclarados, etc.
+import { RESERVADAS, T } from './tokens.js';
+
+// Tipo con el que entra cada lexema que no tiene forma de identificador.
+const TIPO = {
+  [T.LIT_NOTA]: 'literal nota', [T.LIT_FRACCION]: 'literal fracción', [T.LIT_TEMPO]: 'literal tempo',
+  [T.LIT_ENTERO]: 'literal entero', [T.LIT_CADENA]: 'literal cadena',
+  [T.OP_FLECHA]: 'operador', [T.OP_MAS]: 'operador', [T.OP_MENOS]: 'operador',
+  [T.OP_ASIGNA]: 'operador', [T.OP_MENOR]: 'operador', [T.OP_MAYOR]: 'operador',
+  [T.DEL_LLAVE_ABRE]: 'delimitador', [T.DEL_LLAVE_CIERRA]: 'delimitador',
+  [T.DEL_PAREN_ABRE]: 'delimitador', [T.DEL_PAREN_CIERRA]: 'delimitador',
+  [T.DEL_COMA]: 'delimitador', [T.DEL_PUNTO_COMA]: 'delimitador',
+};
+const NOMBRES = new Set([T.ID, ...RESERVADAS.values()]);    // tokens con forma de identificador
+const esNombre = (token) => NOMBRES.has(token);
 
 const pos = (t) => ({ renglon: t.linea, columna: t.columna, inicio: t.inicio, fin: t.fin });
 
@@ -27,12 +44,22 @@ export class TablaSimbolos {
   }
 
   // ---------- Fase léxica ----------
-  // Inserta el ID si no está y devuelve el número de su fila (el "apuntador" que lleva el token).
+  // El léxico consulta la tabla con cada lexema que reconoce y recibe su fila.
+  // `token.tipo` es lo que reconoció el autómata: ID para todo lo que tiene forma de identificador
+  // (la fila dice si es una palabra reservada, fila.token = PR_..., o un identificador, fila.token = ID).
+  consultar(token) {
+    const tipo = token.tipo ?? T.ID;
+    const nombre = esNombre(tipo);
+    const previo = this.simbolos.find((s) => s.nombre === token.lexema && (nombre ? esNombre(s.token) : s.token === tipo));
+    if (previo) return previo;
+    if (nombre && RESERVADAS.has(token.lexema))                         // palabra reservada
+      return this.#nueva({ nombre: token.lexema, tipo: 'palabra reservada', token: RESERVADAS.get(token.lexema), ...pos(token) });
+    return this.#nueva({ nombre: token.lexema, tipo: nombre ? null : TIPO[tipo], token: nombre ? T.ID : tipo, ...pos(token) });
+  }
+
+  // Inserta (o encuentra) un identificador y devuelve el número de su fila (el "apuntador" del token).
   insertarIdentificador(token) {
-    // (un ID nunca se llama tempo ni compas: son reservadas; por eso basta buscar por nombre)
-    const previo = this.simbolos.find((s) => s.nombre === token.lexema);
-    if (previo) return previo.numero;
-    return this.#nueva({ nombre: token.lexema, tipo: null, ...pos(token) }).numero;
+    return this.consultar(token).numero;
   }
 
   // El sintáctico descubrió que un "ID" era en realidad una reservada mal escrita (compsa ~ compas):
@@ -62,12 +89,6 @@ export class TablaSimbolos {
     Object.assign(s, { tipo, ...pos(token) });
   }
 
-  // tempo y compas: la primera vez que aparecen se inserta su fila; las siguientes no cambian nada.
-  registrarPredefinida(nombre, tokenPalabra) {
-    if (this.simbolos.some((x) => x.nombre === nombre)) return;
-    this.#nueva({ nombre, tipo: nombre === 'tempo' ? 'tempo (bpm)' : 'compás', ...pos(tokenPalabra) });
-  }
-
   // `tocar ID`: el uso apunta a la fila del ID.
   usar(token, transposicion, repeticiones) {
     this.usos.push({ nombre: token.lexema, simbolo: this.fila(token).numero, ...pos(token),
@@ -81,12 +102,13 @@ export class TablaSimbolos {
 
   #nueva(datos) {
     const s = { numero: this.simbolos.length + 1, redeclaraciones: [], ...datos };
+    Object.defineProperty(s, 'token', { value: datos.token, enumerable: false });   // uso interno del léxico
     this.simbolos.push(s);
     return s;
   }
 }
 
-// buscar(tabla, nombre): el símbolo declarado con ese nombre, o null.
+// buscar(tabla, nombre): la palabra reservada o el nombre declarado con ese nombre, o null.
 export function buscarSimbolo(t, nombre) {
-  return t.simbolos.find((s) => s.nombre === nombre && s.tipo !== null) ?? null;
+  return t.simbolos.find((s) => s.nombre === nombre && esNombre(s.token) && s.tipo !== null) ?? null;
 }

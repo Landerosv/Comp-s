@@ -48,11 +48,12 @@ test('se recupera usando la reservada sugerida: no hay errores en cascada y el �
   const r = analizar('compsa = 4/4;\npatron a { C4 1/4; }');
   assert.deepEqual(r.arbol.hijos.map((n) => n.tipo), ['DeclCompas', 'Patron']);
   assert.equal(r.completo, false);
-  // la fila de 'compsa' sobra (no era un identificador) y la de compas la agrega el sintáctico
-  assert.deepEqual(r.tablaSimbolos.simbolos.map((s) => [s.numero, s.nombre, s.tipo]), [[1, 'a', 'patrón'], [2, 'compas', 'compás']]);
+  // la fila de 'compsa' sobra (no era un identificador) y se quita de la tabla
+  assert.deepEqual(r.tablaSimbolos.simbolos.filter((s) => s.token === 'ID').map((s) => [s.numero, s.nombre, s.tipo]), [[5, 'a', 'patrón']]);
+  assert.ok(!r.tablaSimbolos.simbolos.some((s) => s.nombre === 'compsa'));
   assert.equal(r.tokens[0].sugerencia, 'compas');
   assert.equal(r.tokens[0].simbolo, undefined);
-  assert.equal(r.tokens.find((t) => t.lexema === 'a').simbolo, 1);          // los apuntadores se renumeran
+  assert.equal(r.tokens.find((t) => t.lexema === 'a').simbolo, 5);          // los apuntadores se renumeran
 });
 
 test('reservadas mal escritas en cualquier parte del programa', () => {

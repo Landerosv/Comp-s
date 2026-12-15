@@ -26,19 +26,19 @@ export const RESERVADAS = new Map([
 ]);
 
 // Acción del analizador léxico para cada token (columna "Acción" de la tabla de tokens del PDF).
-const DEVOLVER = 'Devolver token';
+const INSERTAR = 'Insertar en la tabla de símbolos y devolver token';
 export const ACCION = Object.freeze({
-  PR_TEMPO: DEVOLVER, PR_COMPAS: DEVOLVER, PR_PATRON: DEVOLVER, PR_PISTA: DEVOLVER, PR_TOCAR: DEVOLVER,
-  PR_REPETIR: DEVOLVER, PR_SILENCIO: DEVOLVER, PR_FORTE: DEVOLVER, PR_MEDIO: DEVOLVER, PR_SUAVE: DEVOLVER,
-  ID: 'Buscar el lexema en la tabla de reservadas: si está, devolver la palabra reservada; si no, insertarlo en la tabla de símbolos (si no estaba) y devolver ID con el número de su fila',
-  LIT_NOTA: 'Devolver token con el lexema',
-  LIT_FRACCION: 'Devolver token con numerador y denominador',
-  LIT_TEMPO: 'Devolver token con el valor numérico',
-  LIT_ENTERO: 'Devolver token con el valor',
-  LIT_CADENA: 'Devolver token sin las comillas',
-  OP_FLECHA: DEVOLVER, OP_MAS: DEVOLVER, OP_MENOS: DEVOLVER, OP_ASIGNA: DEVOLVER, OP_MENOR: DEVOLVER, OP_MAYOR: DEVOLVER,
-  DEL_LLAVE_ABRE: DEVOLVER, DEL_LLAVE_CIERRA: DEVOLVER, DEL_PAREN_ABRE: DEVOLVER, DEL_PAREN_CIERRA: DEVOLVER,
-  DEL_COMA: DEVOLVER, DEL_PUNTO_COMA: DEVOLVER,
+  PR_TEMPO: INSERTAR, PR_COMPAS: INSERTAR, PR_PATRON: INSERTAR, PR_PISTA: INSERTAR, PR_TOCAR: INSERTAR,
+  PR_REPETIR: INSERTAR, PR_SILENCIO: INSERTAR, PR_FORTE: INSERTAR, PR_MEDIO: INSERTAR, PR_SUAVE: INSERTAR,
+  ID: 'Insertar en la tabla de símbolos y devolver token con su fila',
+  LIT_NOTA: 'Insertar en la tabla de símbolos y devolver token con el lexema',
+  LIT_FRACCION: 'Insertar en la tabla de símbolos y devolver token con la fracción',
+  LIT_TEMPO: 'Insertar en la tabla de símbolos y devolver token con el valor',
+  LIT_ENTERO: 'Insertar en la tabla de símbolos y devolver token con el valor',
+  LIT_CADENA: 'Insertar en la tabla de símbolos y devolver token sin comillas',
+  OP_FLECHA: INSERTAR, OP_MAS: INSERTAR, OP_MENOS: INSERTAR, OP_ASIGNA: INSERTAR, OP_MENOR: INSERTAR, OP_MAYOR: INSERTAR,
+  DEL_LLAVE_ABRE: INSERTAR, DEL_LLAVE_CIERRA: INSERTAR, DEL_PAREN_ABRE: INSERTAR, DEL_PAREN_CIERRA: INSERTAR,
+  DEL_COMA: INSERTAR, DEL_PUNTO_COMA: INSERTAR,
   AUX_ESPACIO: 'Ignorar', AUX_COMENTARIO: 'Ignorar',
   AUX_ERROR: 'Reportar error léxico con línea y columna, y continuar',
   TK_FNA: 'Fin de entrada: devolver TK_FNA',

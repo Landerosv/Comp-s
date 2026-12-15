@@ -141,6 +141,10 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--fondo); p
 #tabla-simbolos td { cursor: pointer; }
 #tabla-simbolos tr.aviso td { color: var(--aviso); font-weight: 600; }
 #tabla-simbolos td.cat-id { color: var(--id); font-weight: 600; }
+#tabla-simbolos td.cat-pr { color: var(--pr); font-weight: 600; }
+#tabla-simbolos td.cat-lit { color: var(--lit); }
+#tabla-simbolos td.cat-op { color: var(--op); }
+#tabla-simbolos td.cat-del { color: var(--del); }
 #sin-definir-caja h3 { font-size: 14px; margin: 12px 0 4px; }
 #sin-definir li { cursor: pointer; }
 

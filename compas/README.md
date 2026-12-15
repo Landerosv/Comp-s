@@ -30,7 +30,7 @@ Requiere Node 18 o superior.
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Corre las 141 pruebas automáticas (`node --test`). |
+| `npm test` | Corre las 143 pruebas automáticas (`node --test`). |
 | `npm run web` | Abre la interfaz en <http://localhost:3000/web/> (hace falta el servidor: los módulos ES no cargan con doble clic). |
 | `node demo.mjs [archivo]` | Imprime los tokens de un archivo (por defecto `ejemplos/pieza.compas`). |
 | `npm run arbol -- [archivo]` | Imprime los errores y el árbol sintáctico. |
@@ -63,7 +63,7 @@ src/
   gramatica.js  la gramática de Compás como datos (única fuente de verdad)
   ll1.js        anulables, FIRST, FOLLOW, tabla M[A,a] y verificación LL(1)
   parser.js     descenso recursivo, árbol con atributos, recuperación de errores
-  simbolos.js   tabla de símbolos (la crea el léxico y la completa el sintáctico)
+  simbolos.js   tabla de símbolos (la crea el léxico con todos los lexemas y la completa el sintáctico)
   sugerencias.js  reservadas mal escritas: distancia de Damerau-Levenshtein y palabra cortada
   autocompletar.js  qué sugerir en el editor según la palabra y el contexto
   derivacion.js  árbol de derivación (reconstruido de la derivación por la izquierda que hace el parser)
@@ -118,35 +118,57 @@ Cómo se obtiene (`src/derivacion.js`): el parser es predictivo descendente, as�
 
 ## Tabla de símbolos
 
-`src/simbolos.js` define la tabla. Guarda cada nombre del programa con su tipo y su posición, y la llenan dos fases, como en el esquema clásico de un compilador:
+`src/simbolos.js` define la tabla. Columnas: **#, Nombre, Tipo, Renglón y Columna**. La llenan dos fases:
 
-1. **Léxico (crea la tabla).** Cada vez que reconoce un `ID`, lo busca en la tabla: si no está, lo inserta con su nombre y la posición de su primera aparición; si ya está, reutiliza su fila. El token `ID` guarda en `simbolo` el número de esa fila, es decir, apunta a la tabla (`<ID, 1>`). `tokenizar()` devuelve `{ tokens, errores, tablaSimbolos }`. En la pestaña Tokens, la columna Valor de cada `ID` muestra a qué fila apunta.
-2. **Sintáctico (la completa).** `analizarSintactico(tokens, tablaSimbolos)` recibe esa misma tabla y la llena conforme reconoce cada construcción: al leer `patron melodia` va a la fila a la que apunta el `ID` y escribe su tipo y la posición de la declaración. Lo mismo con las pistas. `tempo` y `compas` son palabras reservadas (el léxico no las inserta), así que el sintáctico agrega su fila la primera vez que aparecen. Cada `tocar` se anota como uso de la fila a la que apunta.
+1. **Léxico (crea la tabla).** Entra **cada lexema distinto** del programa (todo lo que cumple un patrón), en el orden en que aparece por primera vez: con cada lexema que reconoce, el léxico consulta la tabla; si ya está, reutiliza su fila, y si no, lo inserta con la posición de su primera aparición. Si el lexema tiene forma de identificador, se distingue si es una palabra reservada (entra como tal y se devuelve su token) o un identificador; el token `ID` guarda en `simbolo` el número de su fila, es decir, apunta a la tabla (`<ID, 8>`). Los literales, operadores y delimitadores entran con su categoría como tipo (`literal nota`, `literal fracción`, `operador`, `delimitador`, ...). Los espacios, los comentarios y los errores léxicos no entran. `tokenizar()` devuelve `{ tokens, errores, tablaSimbolos }`.
+2. **Sintáctico (la completa).** `analizarSintactico(tokens, tablaSimbolos)` recibe esa misma tabla y la llena conforme reconoce cada construcción: al leer `patron melodia` va a la fila a la que apunta el `ID` y escribe su tipo y la posición de la declaración. Lo mismo con las pistas. Cada `tocar` se anota como uso de la fila a la que apunta.
 3. **Semántico (la consulta).** Etapa siguiente.
 
-Al terminar el léxico, con `ejemplos/pieza.compas`, la tabla tiene solo los identificadores:
+Con `ejemplos/pieza.compas` (`npm run simbolos`):
 
 ```
-#  NOMBRE   TIPO  RENGLÓN  COLUMNA
-1  melodia  —     5        8
-2  final    —     11       8
-3  piano    —     16       7
+#   NOMBRE    TIPO               RENGLÓN  COLUMNA
+1   tempo     palabra reservada  2        1
+2   =         operador           2        7
+3   120bpm    literal tempo      2        9
+4   ;         delimitador        2        15
+5   compas    palabra reservada  3        1
+6   4/4       literal fracción   3        10
+7   patron    palabra reservada  5        1
+8   melodia   patrón             5        8
+9   {         delimitador        5        16
+10  C4        literal nota       6        5
+11  1/4       literal fracción   6        8
+12  ,         delimitador        6        11
+13  E4        literal nota       6        13
+14  G4        literal nota       6        21
+15  1/2       literal fracción   6        24
+16  silencio  palabra reservada  7        5
+17  C#5       literal nota       8        5
+18  forte     palabra reservada  8        13
+19  }         delimitador        9        1
+20  final     patrón             11       8
+21  1/8       literal fracción   12       16
+22  F4        literal nota       12       21
+23  suave     palabra reservada  13       5
+24  <         operador           13       11
+25  pista     palabra reservada  16       1
+26  piano     pista              16       7
+27  "Intro"   literal cadena     16       13
+28  repetir   palabra reservada  17       5
+29  4         literal entero     17       13
+30  tocar     palabra reservada  18       9
+31  +         operador           20       19
+32  2         literal entero     20       21
+33  -         operador           21       17
+34  3         literal entero     21       19
+35  ->        operador           22       20
+36  97.5bpm   literal tempo      22       23
 ```
 
-Al terminar el sintáctico (`npm run simbolos`):
-
-```
-#  NOMBRE   TIPO         RENGLÓN  COLUMNA
-1  melodia  patrón       5        8
-2  final    patrón       11       8
-3  piano    pista        16       7
-4  tempo    tempo (bpm)  2        1
-5  compas   compás       3        1
-```
-
-- **Orden de las filas**: primero los identificadores, en el orden en que el léxico los encontró; después `tempo` y `compas`, que agrega el sintáctico.
-- **Renglón y columna**: los de la declaración. Si un nombre se usa antes de declararse, el léxico guarda su primera aparición y el sintáctico la cambia por la de la declaración. Para `tempo` y `compas`, su primera aparición.
-- **Operaciones**: insertar (léxico), completar (sintáctico) y `buscarSimbolo(tabla, nombre)`, que devuelve el símbolo declarado con ese nombre.
+- Solo entran lexemas que aparecen en el programa: una palabra reservada que no se usa (`medio`) no sale.
+- **Renglón y columna**: los de la primera aparición del lexema. En un identificador, los de su declaración: si se usa antes de declararse, el léxico guarda su primera aparición y el sintáctico la cambia por la de la declaración.
+- **Operaciones**: consultar/insertar (léxico), completar (sintáctico) y `buscarSimbolo(tabla, nombre)` (busca palabras reservadas y nombres declarados).
 - Además de las filas, la tabla guarda en `usos` cada `tocar` con la fila a la que apunta, su transposición y sus repeticiones.
 - Decisión: la tabla solo **registra**; no lanza errores. Un nombre que se usa pero nunca se declara se queda con tipo vacío (se muestra «(sin declarar)») y su uso va a `sinDefinir`. Un nombre declarado dos veces conserva su primera declaración y las demás van a `redeclaraciones`. Que eso sea error lo decide el análisis semántico.
 
@@ -166,7 +188,7 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 
 ## Pruebas
 
-`npm test` ejecuta 141 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar, la traza del autómata, la tabla de símbolos (creada en el léxico y completada en el sintáctico, usos, repeticiones anidadas, redeclarados y sin definir), las reservadas mal escritas (sugerencia, los dos errores, recuperación y nombres parecidos que sí son válidos), el autocompletado (contexto, correcciones, comentarios y cadenas), el árbol de derivación (cada nodo es una producción real, sus hojas son exactamente los tokens, también en 500 programas generados al azar; corte en el primer error; programas enormes) y la distribución del árbol dibujado (sin solapes, padre centrado, colapsar).
+`npm test` ejecuta 144 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar, la traza del autómata, la tabla de símbolos (creada en el léxico con todos los lexemas y completada en el sintáctico, usos, repeticiones anidadas, redeclarados y sin definir), las reservadas mal escritas (sugerencia, los dos errores, recuperación y nombres parecidos que sí son válidos), el autocompletado (contexto, correcciones, comentarios y cadenas), el árbol de derivación (cada nodo es una producción real, sus hojas son exactamente los tokens, también en 500 programas generados al azar; corte en el primer error; programas enormes) y la distribución del árbol dibujado (sin solapes, padre centrado, colapsar).
 
 ## Límites conocidos y decisiones abiertas
 
