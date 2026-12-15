@@ -1,19 +1,4 @@
-// Tabla de símbolos de Compás.
-//
-// 1. TABLA DE SÍMBOLOS (la que se muestra): filasSimbolos(tokens), al final de este archivo.
-//    Una fila por cada lexema que reconoce el léxico, en orden:
-//
-//      # | Token | Lexema | Valor | Renglón | Columna
-//
-//    El sintáctico recorre esta misma secuencia para validar la gramática.
-//
-// 2. REGISTRO INTERNO DE NOMBRES (clase TablaSimbolos; no se muestra).
-//    - LÉXICO: con cada lexema consulta el registro; las palabras con forma de identificador se
-//      resuelven aquí (palabra reservada o ID). El token ID lleva en `simbolo` su número de fila.
-//    - SINTÁCTICO: lo completa conforme reconoce cada construcción:
-//      `patron melodia { ... }` -> tipo patrón y posición de la declaración; `pista piano` -> tipo
-//      pista; `tocar melodia;` -> un uso de esa fila.
-//    - SEMÁNTICO (etapa siguiente): lo consulta (nombres sin declarar, redeclarados, etc.).
+
 import { RESERVADAS, T } from './tokens.js';
 
 // Tipo con el que entra cada lexema que no tiene forma de identificador.

@@ -1,10 +1,3 @@
-// Gramática de Compás como DATOS. Es la única fuente de verdad del sintáctico:
-// de aquí se calculan FIRST/FOLLOW, la tabla M, los diagramas y la verificación LL(1).
-//
-// Convención: cada regla es una lista de alternativas; cada alternativa es una lista de símbolos.
-//   - Un símbolo que es clave de `reglas` es un NO TERMINAL (string, p. ej. 'Evento').
-//   - Cualquier otro símbolo es un TERMINAL y debe ser un tipo de token del lexer (T.xxx).
-//   - Una alternativa vacía [] es la producción ε.
 import { T } from './tokens.js';
 
 export const GRAMATICA = Object.freeze({

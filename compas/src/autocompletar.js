@@ -1,12 +1,4 @@
-// Autocompletado del editor (como el de VS Code): qué sugerir para la palabra que está bajo el cursor.
-//
-//
-// Contexto (mirando el token anterior a la palabra):
-//   - después de `tocar`          -> los patrones declarados (del árbol sintáctico)
-//   - después de `patron`/`pista` -> nada: ahí el usuario está inventando un nombre
-//   - en cualquier otro lugar     -> las palabras reservadas
-// Además, si la palabra es una reservada mal escrita (compsa), la primera opción es la corrección.
-// Dentro de un comentario o una cadena no se sugiere nada.
+
 import { RESERVADAS } from './tokens.js';
 import { reservadaParecida } from './sugerencias.js';
 
