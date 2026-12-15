@@ -137,16 +137,10 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--fondo); p
          border-radius: 4px; background: var(--fondo); color: var(--texto); cursor: pointer; }
 .ficha:hover { border-color: var(--op); }
 .ficha-mas { font-size: 12px; color: var(--suave); align-self: center; }
-#tabla-simbolos th { text-align: left; padding: 4px 8px; position: sticky; top: 0; background: var(--fondo); }
 #tabla-simbolos td { cursor: pointer; }
-#tabla-simbolos tr.aviso td { color: var(--aviso); font-weight: 600; }
-#tabla-simbolos td.cat-id { color: var(--id); font-weight: 600; }
-#tabla-simbolos td.cat-pr { color: var(--pr); font-weight: 600; }
-#tabla-simbolos td.cat-lit { color: var(--lit); }
-#tabla-simbolos td.cat-op { color: var(--op); }
-#tabla-simbolos td.cat-del { color: var(--del); }
-#sin-definir-caja h3 { font-size: 14px; margin: 12px 0 4px; }
-#sin-definir li { cursor: pointer; }
+#tabla-tokens tr.grupo td { font-weight: 600; background: var(--fondo); color: var(--texto); padding-top: 8px; }
+#tabla-tokens td { white-space: normal; vertical-align: top; min-width: 7em; }
+#tabla-tokens td.patron { min-width: 9em; }
 
 /* ---- Barra de estado del editor ---- */
 .barra-estado { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; min-height: 26px; }
@@ -281,7 +275,6 @@ td.accion { white-space: normal; min-width: 16em; color: var(--suave); font-fami
 .arbol-zona.ampliado { position: fixed; inset: 16px; z-index: 50; padding: 12px; background: var(--panel);
   border: 1px solid var(--borde); border-radius: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); }
 .arbol-zona.ampliado .tabla-caja { max-height: none; }
-#tabla-simbolos tr.sin-declarar td { color: var(--err); font-style: italic; }
 
 /* Autocompletado del editor */
 .sugerencias { position: absolute; z-index: 5; min-width: 260px; max-width: 420px; background: var(--panel);

@@ -46,22 +46,31 @@
       <h2>Resultado <small id="resumen"></small></h2>
 
       <div class="pestanas" role="tablist" aria-label="Salida del análisis">
-        <button id="tab-tokens" class="activa" type="button" role="tab" aria-selected="true" aria-controls="panel-tokens">Tokens <span id="cont-tokens" class="cuenta"></span></button>
+        <button id="tab-simbolos" class="activa" type="button" role="tab" aria-selected="true" aria-controls="panel-simbolos">Símbolos <span id="cont-simbolos" class="cuenta"></span></button>
+        <button id="tab-tokens" type="button" role="tab" aria-selected="false" aria-controls="panel-tokens">Tokens</button>
         <button id="tab-sintaxis" type="button" role="tab" aria-selected="false" aria-controls="panel-sintaxis">Sintaxis</button>
-        <button id="tab-simbolos" type="button" role="tab" aria-selected="false" aria-controls="panel-simbolos">Símbolos <span id="cont-simbolos" class="cuenta"></span></button>
         <button id="tab-gramatica" type="button" role="tab" aria-selected="false" aria-controls="panel-gramatica">Gramática</button>
         <button id="tab-errores" type="button" role="tab" aria-selected="false" aria-controls="panel-errores">Errores <span id="cont-errores" class="badge"></span></button>
         <button id="tab-automata" type="button" role="tab" aria-selected="false" aria-controls="panel-automata">Autómata</button>
       </div>
 
-      <div id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens">
+      <div id="panel-simbolos" role="tabpanel" aria-labelledby="tab-simbolos">
         <div class="tabla-caja">
-          <table>
-            <thead><tr><th>Línea:Col</th><th>Token</th><th>Lexema</th><th>Valor</th><th>Acción</th></tr></thead>
+          <table id="tabla-simbolos">
+            <thead><tr><th>#</th><th>Token</th><th>Lexema</th><th>Valor</th><th>Renglón</th><th>Columna</th></tr></thead>
             <tbody id="tokens"></tbody>
           </table>
         </div>
-        <p class="ayuda">En un ID, «→ fila n» es la fila de la tabla de símbolos a la que apunta (el léxico lo insertó ahí). Haz clic en un token para seleccionarlo en el código.</p>
+      </div>
+
+      <div id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens" hidden>
+        <div class="tabla-caja">
+          <table id="tabla-tokens">
+            <thead><tr><th>Token</th><th>Patrón (ER)</th><th>Ejemplo</th><th>Acción</th><th>Descripción</th></tr></thead>
+            <tbody id="catalogo"></tbody>
+          </table>
+        </div>
+        <p class="ayuda">Tabla de tokens del lenguaje: cada tipo de token, la expresión regular que lo describe y la acción que hace el analizador léxico al reconocerlo.</p>
       </div>
 
       <div id="panel-sintaxis" role="tabpanel" aria-labelledby="tab-sintaxis" hidden>
@@ -97,15 +106,6 @@
         <div id="arbol" class="tabla-caja arbol" hidden></div>
         </div>
     
-      </div>
-
-      <div id="panel-simbolos" role="tabpanel" aria-labelledby="tab-simbolos" hidden>
-        <p id="simbolos-estado" class="ayuda"></p>
-        <div class="tabla-caja"><table id="tabla-simbolos"></table></div>
-        <div id="sin-definir-caja" hidden>
-          <h3>Nombres usados que nunca se declaran</h3>
-          <ul id="sin-definir"></ul>
-        </div>
       </div>
 
       <div id="panel-gramatica" role="tabpanel" aria-labelledby="tab-gramatica" hidden>

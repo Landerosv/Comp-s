@@ -1,24 +1,19 @@
 // Tabla de símbolos de Compás.
 //
-// Guarda cada LEXEMA distinto del programa (una fila por lexema, con su primera aparición):
+// 1. TABLA DE SÍMBOLOS (la que se muestra): filasSimbolos(tokens), al final de este archivo.
+//    Una fila por cada lexema que reconoce el léxico, en orden:
 //
-//   # | Nombre | Tipo | Renglón | Columna
+//      # | Token | Lexema | Valor | Renglón | Columna
 //
-// Quién la llena:
+//    El sintáctico recorre esta misma secuencia para validar la gramática.
 //
-//   1. LÉXICO. Crea la tabla vacía. Con cada lexema que reconoce (todo lo que cumple un patrón)
-//      consulta la tabla: si ya está, lo reutiliza; si no, lo inserta con la posición de su primera
-//      aparición. Los espacios, los comentarios y los errores léxicos no entran.
-//      - Forma de identificador: si es una palabra reservada entra como tal y se devuelve su token;
-//        si no, es un identificador (tipo vacío hasta que el sintáctico encuentre su declaración). El
-//        token ID lleva en `simbolo` el número de su fila, es decir, apunta a la tabla: <ID, 3>.
-//      - Literales, operadores y delimitadores: entran con su categoría como tipo
-//        (literal nota, operador, delimitador, ...).
-//   2. SINTÁCTICO. Recibe la tabla y la completa conforme reconoce cada construcción:
-//      - `patron melodia { ... }`  -> la fila de melodia: tipo patrón, posición de la declaración.
-//      - `pista piano "Intro" { }` -> la fila de piano: tipo pista.
-//      - `tocar melodia;` -> anota un uso de la fila de melodia.
-//   3. SEMÁNTICO (etapa siguiente). Consulta la tabla: nombres sin declarar, redeclarados, etc.
+// 2. REGISTRO INTERNO DE NOMBRES (clase TablaSimbolos; no se muestra).
+//    - LÉXICO: con cada lexema consulta el registro; las palabras con forma de identificador se
+//      resuelven aquí (palabra reservada o ID). El token ID lleva en `simbolo` su número de fila.
+//    - SINTÁCTICO: lo completa conforme reconoce cada construcción:
+//      `patron melodia { ... }` -> tipo patrón y posición de la declaración; `pista piano` -> tipo
+//      pista; `tocar melodia;` -> un uso de esa fila.
+//    - SEMÁNTICO (etapa siguiente): lo consulta (nombres sin declarar, redeclarados, etc.).
 import { RESERVADAS, T } from './tokens.js';
 
 // Tipo con el que entra cada lexema que no tiene forma de identificador.
@@ -111,4 +106,15 @@ export class TablaSimbolos {
 // buscar(tabla, nombre): la palabra reservada o el nombre declarado con ese nombre, o null.
 export function buscarSimbolo(t, nombre) {
   return t.simbolos.find((s) => s.nombre === nombre && esNombre(s.token) && s.tipo !== null) ?? null;
+}
+
+// ---------- Tabla de símbolos que se muestra (pestaña Símbolos y `node simbolos.mjs`) ----------
+// Una fila por cada lexema que reconoció el léxico (todo lo que cumple con un patrón), en el orden
+// en que aparece: es la secuencia que recorre el sintáctico. Los errores léxicos y el fin de
+// entrada (TK_FNA, que no tiene lexema) no entran.
+export function filasSimbolos(tokens) {
+  return tokens.filter((t) => t.tipo !== T.AUX_ERROR && t.tipo !== T.TK_FNA).map((t, i) => ({
+    numero: i + 1, token: t.tipo, lexema: t.lexema,
+    valor: t.valor ?? null, renglon: t.linea, columna: t.columna, inicio: t.inicio, fin: t.fin,
+  }));
 }

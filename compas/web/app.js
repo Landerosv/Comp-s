@@ -1,5 +1,5 @@
 // Interfaz web de Compás (léxico + sintáctico). Usa los mismos módulos que la línea de comandos.
-import { analizar as analizarTodo, ACCION } from '../src/index.js';
+import { analizar as analizarTodo, CATALOGO, filasSimbolos } from '../src/index.js';
 import { sugerir } from '../src/autocompletar.js';
 import { GRAMATICA } from '../src/gramatica.js';
 import { distribuirArbol, contarVisibles, MAX_NODOS_DIBUJO } from '../src/dibujo.js';
@@ -309,47 +309,24 @@ function mostrarEntradaParser(tokens) {
     (omitidos ? ` (${omitidos} de error léxico omitido${omitidos === 1 ? '' : 's'})` : '');
 }
 
-// ---- Tabla de símbolos ----
-const claseSimbolo = (tipo) => tipo === 'palabra reservada' ? 'cat-pr' : tipo?.startsWith('literal') ? 'cat-lit'
-  : tipo === 'operador' ? 'cat-op' : tipo === 'delimitador' ? 'cat-del' : 'cat-id';
-function mostrarSimbolos(tabla) {
-  const t = $('tabla-simbolos');
-  t.replaceChildren();
-  const cab = document.createElement('tr');
-  for (const h of ['#', 'Nombre', 'Tipo', 'Renglón', 'Columna']) {
-    const th = document.createElement('th'); th.textContent = h; cab.append(th);
-  }
-  const thead = document.createElement('thead'); thead.append(cab); t.append(thead);
-  const tb = document.createElement('tbody');
-  for (const s of tabla.simbolos) {
-    const tr = document.createElement('tr');
-    // Una fila con tipo null la insertó el léxico y el sintáctico nunca encontró su declaración.
-    // Las palabras reservadas que no aparecen en el programa no tienen renglón ni columna.
-    tr.append(celda(String(s.numero)), celda(s.nombre, claseSimbolo(s.tipo)),
-              celda(s.tipo ?? '(sin declarar)'), celda(String(s.renglon ?? '—')), celda(String(s.columna ?? '—')));
-    if (s.tipo === null) tr.classList.add('sin-declarar');
-    if (s.redeclaraciones.length) {
-      tr.classList.add('aviso');
-      tr.title = s.redeclaraciones.map((r) => `'${s.nombre}' se declara otra vez (${r.tipo}) en ${r.renglon}:${r.columna}`).join('\n');
+// ---- Tabla de tokens (catálogo del lenguaje; no depende del programa) ----
+(function mostrarCatalogo() {
+  const tb = $('catalogo');
+  let grupo = null;
+  for (const c of CATALOGO) {
+    if (c.categoria !== grupo) {                  // fila de encabezado por categoría, como en el documento
+      grupo = c.categoria;
+      const th = document.createElement('tr');
+      th.className = 'grupo';
+      const td = celda(grupo); td.colSpan = 5; th.append(td);
+      tb.append(th);
     }
-    if (s.inicio !== null) tr.addEventListener('click', () => seleccionar(s));
+    const tr = document.createElement('tr');
+    tr.append(celda(c.token, categoria(c.token)), celda(c.patron, 'patron'), celda(c.ejemplo),
+              celda(c.accion, 'accion'), celda(c.descripcion));
     tb.append(tr);
   }
-  t.append(tb);
-
-  const lista = $('sin-definir');
-  lista.replaceChildren();
-  for (const u of tabla.sinDefinir) {
-    const li = document.createElement('li');
-    li.textContent = `${u.renglon}:${u.columna} — se toca '${u.nombre}', que nunca se declara`;
-    li.addEventListener('click', () => seleccionar(u));
-    lista.append(li);
-  }
-  $('sin-definir-caja').hidden = tabla.sinDefinir.length === 0;
-  const k = tabla.simbolos.length;
-  $('simbolos-estado').textContent = k
-    ? `${k} símbolo${k === 1 ? '' : 's'} en la tabla.` : 'La tabla está vacía: el programa no tiene lexemas.';
-}
+})();
 
 // ---- Autómata: el lexema que se traza se resalta en el editor (sin quitarle el foco a la pestaña) ----
 const vistaAutomata = crearVistaAutomata({
@@ -380,20 +357,20 @@ function analizar() {
   // Un token del lexer se subraya si ahí falló el sintáctico (el EOF no tiene texto que subrayar).
   const marcas = new Set(detalles.filter((d) => d.fin > d.inicio).map((d) => d.inicio));
   pintar(editor.value, tokens, marcas);
+  // Tabla de símbolos: cada lexema que reconoció el léxico, en orden (lo que recorre el sintáctico).
   cuerpo.replaceChildren();
-  for (const t of tokens) {
+  const simbolos = filasSimbolos(tokens);
+  for (const f of simbolos) {
     const tr = document.createElement('tr');
-    const cat = categoria(t.tipo);
-        if (cat === 'err') tr.className = 'err';
     tr.append(
-      celda(`${t.linea}:${t.columna}`),
-      celda(t.tipo, cat),
-      celda(t.lexema === '' ? '—' : t.lexema),
-      // un ID apunta a su fila de la tabla de símbolos;
-      celda(t.simbolo ? `→ fila ${t.simbolo}` : mostrarValor(t.valor)),
-      celda(ACCION[t.tipo], 'accion'),
+      celda(String(f.numero)),
+      celda(f.token, categoria(f.token)),
+      celda(f.lexema === '' ? '—' : f.lexema),
+      celda(mostrarValor(f.valor)),
+      celda(String(f.renglon)),
+      celda(String(f.columna)),
     );
-    tr.addEventListener('click', () => seleccionar(t));
+    tr.addEventListener('click', () => seleccionar(f));
     cuerpo.append(tr);
   }
 
@@ -429,14 +406,12 @@ function analizar() {
   vistaAutomata.actualizar(editor.value);
   if (!$('panel-automata').hidden) vistaAutomata.mostrar();
   mostrarEntradaParser(tokens);
-  mostrarSimbolos(r.tablaSimbolos);
 
   const n = tokens.length - 1;       // sin contar TK_FNA
   const plural = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
   resumen.textContent = `${plural(n, 'token', 'tokens')} · ${plural(errores.length, 'error léxico', 'errores léxicos')} · ${plural(erroresSint.length, 'sintáctico', 'sintácticos')}`;
   resumen.className = total ? 'mal' : '';
-  $('cont-tokens').textContent = n || '';
-  $('cont-simbolos').textContent = r.tablaSimbolos.simbolos.length || '';
+  $('cont-simbolos').textContent = simbolos.length || '';
 
   // Barra de estado: resumen y primer error (clic para ir a él).
   const estado = $('estado-analisis');
