@@ -25,7 +25,9 @@ export const RESERVADAS = new Map([
   ['suave', T.PR_SUAVE],
 ]);
 
-// Acción del analizador léxico para cada token (columna "Acción" de la tabla de tokens del PDF).
+ /// documentacion para tabla de tokens.
+
+// Acción del analizador léxico para cada token (columna accion del PDF).
 const GUARDAR = (tipo, extra = '') => `Guardar en la tabla de símbolos y devolver ${tipo}${extra}`;
 export const ACCION = Object.freeze({
   ...Object.fromEntries([...RESERVADAS.values()].map((t) => [t, GUARDAR(t)])),
@@ -43,7 +45,7 @@ export const ACCION = Object.freeze({
   TK_FNA: 'Fin de entrada: devolver TK_FNA',
 });
 
-// ---------- Catálogo de tokens (pestaña Tokens; misma tabla que el documento) ----------
+// ---------- Catálogo de tokens ----------
 export const CATEGORIA = Object.freeze({
   ...Object.fromEntries([...RESERVADAS.values()].map((t) => [t, 'Palabra reservada'])),
   ID: 'Identificador',

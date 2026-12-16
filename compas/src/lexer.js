@@ -3,12 +3,12 @@ import { E, ACEPTACION, transicion } from './automata.js';
 import { TablaSimbolos } from './simbolos.js';
 import { reservadaParecida } from './sugerencias.js';
 
-// Lee el carácter COMPLETO en pos (un emoji ocupa 2 unidades UTF-16).
+// Lee el carácter COMPLETO en pos 
 function caracterEn(texto, pos) {
   return String.fromCodePoint(texto.codePointAt(pos));
 }
 
-// Calcula el valor semántico del lexema (la fase sintáctica lo usará).
+// Calcula el valor semántico del lexema.
 function calcularValor(tipo, lexema) {
   switch (tipo) {
     case T.LIT_ENTERO: return Number(lexema);

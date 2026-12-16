@@ -1,7 +1,7 @@
 import { T } from './tokens.js';
 import { esDigito, esDigitoNoCero, esNotaBase, esMinuscula, esLetra, esBlanco } from './clases.js';
 
-// ---- Estados (PARTE 1: números, fracciones, tempo y notas) ----
+// ---- Estados ----
 export const E = Object.freeze({
   INICIO: 'INICIO',
   ENTERO: 'ENTERO',          // acepta LIT_ENTERO
@@ -58,12 +58,12 @@ const SIMBOLOS = new Map([
   [',', E.DEL_COMA], [';', E.DEL_PUNTO_COMA],
 ]);
 
-// Función de transición δ(estado, carácter) -> estado | undefined.
+// Función de transición (estado, carácter) -> estado | undefined.
 // undefined = no hay transición (el autómata se detiene).
 export function transicion(estado, c) {
   switch (estado) {
     case E.INICIO:
-      if (esDigitoNoCero(c)) return E.ENTERO;   // el 0 NO entra: así 007 falla en cada 0
+      if (esDigitoNoCero(c)) return E.ENTERO;   // el 0 NO entra, un numero no puede empezar con 0
       if (esNotaBase(c)) return E.NOTA_L;
       if (esMinuscula(c) || c === '_') return E.ID;
       if (c === '"') return E.CAD;
