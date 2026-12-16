@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { analizar, analizarSintactico, tokenizar, T } from '../src/index.js';
+import { analizar, analizarSintactico, tokenizar, TablaSimbolos, T } from '../src/index.js';
 import { GRAMATICA } from '../src/gramatica.js';
 import { RESERVADAS } from '../src/tokens.js';
 import { MAX_ANIDAMIENTO } from '../src/parser.js';
@@ -138,11 +138,13 @@ const FALSO = { ID: 'x', LIT_NOTA: 'C4', LIT_FRACCION: '1/4', LIT_TEMPO: '120bpm
   OP_FLECHA: '->', OP_MAS: '+', OP_MENOS: '-', OP_ASIGNA: '=', OP_MENOR: '<', OP_MAYOR: '>',
   DEL_LLAVE_ABRE: '{', DEL_LLAVE_CIERRA: '}', DEL_COMA: ',', DEL_PUNTO_COMA: ';' };
 const VALOR = { LIT_TEMPO: 120, LIT_ENTERO: 2, LIT_FRACCION: { numerador: 1, denominador: 4 }, LIT_CADENA: 't' };
+// Arma a mano la tabla de símbolos que recibiría el sintáctico (como si la hubiera creado el léxico).
 function aTokens(tipos) {
-  const toks = tipos.map((tipo, i) => ({ tipo, lexema: LEXEMA[tipo] ?? FALSO[tipo], valor: VALOR[tipo] ?? null,
+  const tabla = new TablaSimbolos();
+  tipos.forEach((tipo, i) => tabla.agregar({ tipo, lexema: LEXEMA[tipo] ?? FALSO[tipo], valor: VALOR[tipo] ?? null,
     linea: 1, columna: i + 1, inicio: i, fin: i + 1 }));
-  toks.push({ tipo: T.TK_FNA, lexema: '', valor: null, linea: 1, columna: tipos.length + 1, inicio: tipos.length, fin: tipos.length });
-  return toks;
+  tabla.cerrar({ tipo: T.TK_FNA, lexema: '', valor: null, linea: 1, columna: tipos.length + 1, inicio: tipos.length, fin: tipos.length });
+  return tabla;
 }
 test('conformidad: 500 oraciones generadas desde la gramática se aceptan sin errores', () => {
   let semilla = 12345;
@@ -256,7 +258,7 @@ test('fuzz: 1000 oraciones mutadas terminan, no lanzan y dan errores coherentes'
     const r = analizarSintactico(toks);                              // si hubiera un bucle infinito, la prueba se colgaría
     assert.equal(r.errores.length, r.detalles.length);
     assert.equal(r.completo, r.errores.length === 0);
-    assert.ok(r.errores.length <= toks.length, 'más errores que tokens');
+    assert.ok(r.errores.length <= toks.filas.length + 1, 'más errores que tokens');
     assert.equal(r.arbol.tipo, 'Programa');
   }
 });

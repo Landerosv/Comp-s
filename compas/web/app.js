@@ -1,5 +1,5 @@
 // Interfaz web de Compás (léxico + sintáctico). Usa los mismos módulos que la línea de comandos.
-import { analizar as analizarTodo, CATALOGO, filasSimbolos } from '../src/index.js';
+import { analizar as analizarTodo, CATALOGO } from '../src/index.js';
 import { sugerir } from '../src/autocompletar.js';
 import { GRAMATICA } from '../src/gramatica.js';
 import { distribuirArbol, contarVisibles, MAX_NODOS_DIBUJO } from '../src/dibujo.js';
@@ -357,17 +357,17 @@ function analizar() {
   // Un token del lexer se subraya si ahí falló el sintáctico (el EOF no tiene texto que subrayar).
   const marcas = new Set(detalles.filter((d) => d.fin > d.inicio).map((d) => d.inicio));
   pintar(editor.value, tokens, marcas);
-  // Tabla de símbolos: cada lexema que reconoció el léxico, en orden (lo que recorre el sintáctico).
+  // Tabla de símbolos: la que creó el léxico y recorrió el sintáctico.
   cuerpo.replaceChildren();
-  const simbolos = filasSimbolos(tokens);
+  const simbolos = r.tablaSimbolos.filas;
   for (const f of simbolos) {
     const tr = document.createElement('tr');
     tr.append(
       celda(String(f.numero)),
-      celda(f.token, categoria(f.token)),
+      celda(f.tipo, categoria(f.tipo)),
       celda(f.lexema === '' ? '—' : f.lexema),
       celda(mostrarValor(f.valor)),
-      celda(String(f.renglon)),
+      celda(String(f.linea)),
       celda(String(f.columna)),
     );
     tr.addEventListener('click', () => seleccionar(f));

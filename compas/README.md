@@ -30,7 +30,7 @@ Requiere Node 18 o superior.
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Corre las 148 pruebas automáticas (`node --test`). |
+| `npm test` | Corre las 136 pruebas automáticas (`node --test`). |
 | `npm run web` | Abre la interfaz en <http://localhost:3000/web/> (hace falta el servidor: los módulos ES no cargan con doble clic). |
 | `node demo.mjs [archivo]` | Imprime los tokens de un archivo (por defecto `ejemplos/pieza.compas`). |
 | `npm run arbol -- [archivo]` | Imprime los errores y el árbol sintáctico. |
@@ -41,15 +41,14 @@ Requiere Node 18 o superior.
 Como librería:
 
 ```js
-import { analizar, filasSimbolos } from './src/index.js';
+import { analizar } from './src/index.js';
 const r = analizar(texto);
 r.tokens;               // tokens (incluye TK_FNA al final)
 r.erroresLexicos;       // mensajes "Error léxico (línea L, columna C): ..."
 r.arbol;                // árbol sintáctico (siempre un Programa; puede contener nodos Error)
 r.erroresSintacticos;   // mensajes "Error sintáctico (línea L, columna C): ..."
 r.completo;             // true si no hubo errores sintácticos
-filasSimbolos(r.tokens); // la tabla de símbolos (ver «Tabla de símbolos»)
-r.tablaSimbolos;        // registro interno de nombres: { simbolos, usos, sinDefinir }
+r.tablaSimbolos.filas;  // la tabla de símbolos que creó el léxico y recorrió el sintáctico
 ```
 
 ## Estructura
@@ -64,7 +63,7 @@ src/
   gramatica.js  la gramática de Compás como datos (única fuente de verdad)
   ll1.js        anulables, FIRST, FOLLOW, tabla M[A,a] y verificación LL(1)
   parser.js     descenso recursivo, árbol con atributos, recuperación de errores
-  simbolos.js   tabla de símbolos (filasSimbolos) y registro interno de nombres declarados
+  simbolos.js   tabla de símbolos (la llena el léxico, la recorre el sintáctico)
   sugerencias.js  reservadas mal escritas: distancia de Damerau-Levenshtein y palabra cortada
   autocompletar.js  qué sugerir en el editor según la palabra y el contexto
   derivacion.js  árbol de derivación (reconstruido de la derivación por la izquierda que hace el parser)
@@ -123,9 +122,16 @@ Es la tabla del documento: un renglón por **tipo de token** del lenguaje, con s
 
 ## Tabla de símbolos
 
-La crea el **análisis léxico**: entra **cada lexema que reconoce** (todo lo que cumple con un patrón), en el orden en que aparece, con su token, valor y posición. Los espacios, los comentarios, los errores léxicos (van a su propia lista) y el fin de entrada `TK_FNA` (no tiene lexema) no entran. La usa el **análisis sintáctico**: `analizarSintactico(tokens)` la recorre en ese mismo orden para validar la gramática, así que sin ella no hay sintáctico.
+La crea el **análisis léxico**: entra **cada lexema que reconoce** (todo lo que cumple con un patrón), en el orden en que aparece, con su token, valor y posición. Los espacios, los comentarios, los errores léxicos (van a su propia lista) y el fin de entrada `TK_FNA` (no tiene lexema) no entran. La usa el **análisis sintáctico**: `analizarSintactico(tablaSimbolos)` la recibe y la recorre fila por fila para validar la gramática; el parser no recibe nada más, así que sin ella no hay sintáctico.
 
-Columnas: **#, Token, Lexema, Valor, Renglón y Columna**. Son los datos que usa el sintáctico: el token para elegir la regla de la gramática, el lexema para los nombres y los mensajes, el valor para los atributos del árbol (bpm, compás, título) y el renglón y la columna para los errores (# solo numera las filas). Está en `src/simbolos.js` (`filasSimbolos(tokens)`) y se muestra en la pestaña *Símbolos*. Con `ejemplos/pieza.compas` (`npm run simbolos`):
+En el código (`src/simbolos.js`, clase `TablaSimbolos`):
+
+- el léxico (`tokenizar`) llama `tablaSimbolos.agregar(token)` con cada lexema que reconoce y `cerrar(TK_FNA)` al terminar;
+- `analizar()` (`src/index.js`) pasa esa tabla al sintáctico: `analizarSintactico(tablaSimbolos)`;
+- el sintáctico (`src/parser.js`) toma `tablaSimbolos.recorrido()` (las filas y, al final, `TK_FNA`) y avanza fila por fila;
+- la pestaña *Símbolos* y `npm run simbolos` muestran `tablaSimbolos.filas`.
+
+Columnas: **#, Token, Lexema, Valor, Renglón y Columna**. Son los datos que usa el sintáctico: el token para elegir la regla de la gramática, el lexema para los nombres y los mensajes, el valor para los atributos del árbol (bpm, compás, título) y el renglón y la columna para los errores (# solo numera las filas). Con `ejemplos/pieza.compas` (`npm run simbolos`):
 
 ```
 #   TOKEN             LEXEMA    VALOR  RENGLÓN  COLUMNA
@@ -147,8 +153,6 @@ Columnas: **#, Token, Lexema, Valor, Renglón y Columna**. Son los datos que usa
 76  DEL_LLAVE_CIERRA  }         —      23       1
 ```
 
-**Registro interno de nombres.** Además, `src/simbolos.js` lleva por dentro un registro de los nombres declarados (`TablaSimbolos`, en `r.tablaSimbolos`): el sintáctico anota ahí cada `patron` y `pista` que se declara y cada `tocar`. No se muestra; sirve para que la etapa semántica sepa qué nombres existen (un `tocar` de un patrón que nunca se declara queda en `sinDefinir`, y un nombre declarado dos veces, en `redeclaraciones`).
-
 Funciones del analizador según la actividad: tokens → árbol (hecho), tabla de símbolos (hecho), reporte de errores (hecho), chequeo de tipos (por casilla, lo impone la gramática; lo demás es semántico) y código intermedio (etapa posterior).
 
 ## Interfaz web
@@ -165,7 +169,7 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 
 ## Pruebas
 
-`npm test` ejecuta 148 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar, la traza del autómata, la tabla de símbolos (cada lexema en orden, sin espacios, comentarios ni errores; es la secuencia que recibe el sintáctico), la tabla de tokens (cada tipo con patrón, ejemplo, acción y descripción), el registro interno de nombres (usos, repeticiones anidadas, redeclarados y sin definir), las reservadas mal escritas (sugerencia, los dos errores, recuperación y nombres parecidos que sí son válidos), el autocompletado (contexto, correcciones, comentarios y cadenas), el árbol de derivación (cada nodo es una producción real, sus hojas son exactamente los tokens, también en 500 programas generados al azar; corte en el primer error; programas enormes) y la distribución del árbol dibujado (sin solapes, padre centrado, colapsar).
+`npm test` ejecuta 136 pruebas (cobertura de líneas ~99.7 %): todos los casos de la especificación léxica, el programa de ejemplo completo (con `\n` y con `\r\n`), FIRST/FOLLOW esperados, 500 oraciones generadas desde la gramática que el parser debe aceptar, un programa que ejercita las 35 producciones, errores con su mensaje exacto, recuperación, dos *fuzz* de 1000 entradas rotas al azar, la traza del autómata, la tabla de símbolos (la crea el léxico con cada lexema en orden, sin espacios, comentarios ni errores; el sintáctico la recibe y, si se cambia una fila, cambia el análisis), la tabla de tokens (cada tipo con patrón, ejemplo, acción y descripción), las reservadas mal escritas (sugerencia, los dos errores, recuperación y nombres parecidos que sí son válidos), el autocompletado (contexto, correcciones, comentarios y cadenas), el árbol de derivación (cada nodo es una producción real, sus hojas son exactamente los tokens, también en 500 programas generados al azar; corte en el primer error; programas enormes) y la distribución del árbol dibujado (sin solapes, padre centrado, colapsar).
 
 ## Límites conocidos y decisiones abiertas
 

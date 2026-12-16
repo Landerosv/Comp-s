@@ -1,15 +1,15 @@
 import { tokenizar } from './lexer.js';
 import { analizarSintactico } from './parser.js';
 export { tokenizar, analizarSintactico };
-export { TablaSimbolos, buscarSimbolo, filasSimbolos } from './simbolos.js';
+export { TablaSimbolos } from './simbolos.js';
 export { T, ACCION, CATEGORIA, CATALOGO } from './tokens.js';
 export { arbolATexto } from './arbol.js';
 
 // Lexer + parser en un solo paso.
 export function analizar(texto) {
-  // El léxico crea la tabla de símbolos; el sintáctico la recibe y la completa.
+  // El léxico crea la tabla de símbolos; el sintáctico la recibe y la recorre.
   const { tokens, errores: erroresLexicos, tablaSimbolos } = tokenizar(texto);
-  const s = analizarSintactico(tokens, tablaSimbolos);
+  const s = analizarSintactico(tablaSimbolos);
   // Las reservadas mal escritas las detecta el sintáctico (necesita el contexto), pero también son
   // errores léxicos: se agregan a esa lista, en orden de posición.
   // Los mensajes del lexer van en el mismo orden que sus tokens AUX_ERROR (de ahí sale su posición).

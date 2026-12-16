@@ -48,12 +48,9 @@ test('se recupera usando la reservada sugerida: no hay errores en cascada y el �
   const r = analizar('compsa = 4/4;\npatron a { C4 1/4; }');
   assert.deepEqual(r.arbol.hijos.map((n) => n.tipo), ['DeclCompas', 'Patron']);
   assert.equal(r.completo, false);
-  // la fila de 'compsa' sobra (no era un identificador) y se quita de la tabla
-  assert.deepEqual(r.tablaSimbolos.simbolos.filter((s) => s.token === 'ID').map((s) => [s.numero, s.nombre, s.tipo]), [[5, 'a', 'patrón']]);
-  assert.ok(!r.tablaSimbolos.simbolos.some((s) => s.nombre === 'compsa'));
-  assert.equal(r.tokens[0].sugerencia, 'compas');
-  assert.equal(r.tokens[0].simbolo, undefined);
-  assert.equal(r.tokens.find((t) => t.lexema === 'a').simbolo, 5);          // los apuntadores se renumeran
+  // en la tabla de símbolos queda lo que escribió el usuario (ID 'compsa'), marcado con la sugerencia
+  const f = r.tablaSimbolos.filas[0];
+  assert.deepEqual([f.numero, f.tipo, f.lexema, f.sugerencia], [1, 'ID', 'compsa', 'compas']);
 });
 
 test('reservadas mal escritas en cualquier parte del programa', () => {
@@ -61,7 +58,6 @@ test('reservadas mal escritas en cualquier parte del programa', () => {
   assert.deepEqual(r.erroresLexicos.map((e) => e.match(/'(\w+)' no es .* '(\w+)'/).slice(1)),
     [['tmpo', 'tempo'], ['tocr', 'tocar'], ['repetri', 'repetir'], ['frote', 'forte'], ['silencoi', 'silencio']]);
   assert.equal(r.erroresSintacticos.length, 5);
-  assert.equal(r.tablaSimbolos.usos.length, 2);
   assert.ok(r.arbol.hijos.every((n) => n.tipo !== 'Error'));
 });
 

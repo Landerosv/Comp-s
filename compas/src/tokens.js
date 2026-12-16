@@ -29,7 +29,7 @@ export const RESERVADAS = new Map([
 const GUARDAR = (tipo, extra = '') => `Guardar en la tabla de símbolos y devolver ${tipo}${extra}`;
 export const ACCION = Object.freeze({
   ...Object.fromEntries([...RESERVADAS.values()].map((t) => [t, GUARDAR(t)])),
-  ID: 'Buscar el lexema en las palabras reservadas: si está, devolver la reservada; si no, guardar en la tabla de símbolos y devolver ID',
+  ID: 'Buscar el lexema en las palabras reservadas (si está, es esa reservada); si no, guardar en la tabla de símbolos y devolver ID',
   LIT_NOTA: GUARDAR('LIT_NOTA', ' con la nota'),
   LIT_FRACCION: GUARDAR('LIT_FRACCION', ' con numerador y denominador'),
   LIT_TEMPO: GUARDAR('LIT_TEMPO', ' con su valor'),

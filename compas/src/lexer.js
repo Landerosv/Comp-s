@@ -1,4 +1,4 @@
-import { T } from './tokens.js';
+import { T, RESERVADAS } from './tokens.js';
 import { E, ACEPTACION, transicion } from './automata.js';
 import { TablaSimbolos } from './simbolos.js';
 import { reservadaParecida } from './sugerencias.js';
@@ -22,8 +22,11 @@ function calcularValor(tipo, lexema) {
   }
 }
 
-// Devuelve los tokens, los errores léxicos y la tabla de símbolos que crea esta fase:
-// cada lexema distinto se inserta en la tabla; el token ID guarda en `simbolo` el número de su fila.
+// Devuelve:
+//   - tablaSimbolos: cada lexema reconocido, en orden (sin espacios, comentarios ni errores). Es lo
+//     que recibe el sintáctico.
+//   - tokens: lo mismo más los errores léxicos (AUX_ERROR), para resaltar el código y la traza.
+//   - errores: los mensajes de error léxico.
 export function tokenizar(texto) {
   const tokens = [];
   const errores = [];
@@ -60,27 +63,22 @@ export function tokenizar(texto) {
       pos = ultimo.fin;                      // RETROCESO al último estado de aceptación
       let tipo = ultimo.tipo;
       const lexema = texto.slice(inicio, pos);
-      // Todo lexema se consulta en la tabla de símbolos y se inserta si no estaba. Con forma de
-      // identificador, la fila dice si es una palabra reservada (se devuelve su token) o un identificador.
-      let fila = null;
-      if (tipo !== T.AUX_ESPACIO && tipo !== T.AUX_COMENTARIO) {
-        fila = tablaSimbolos.consultar({ tipo, lexema, linea: l0, columna: c0, inicio, fin: pos });
-        if (tipo === T.ID) tipo = fila.token;
-      }
+      // Forma de identificador: se busca en las palabras reservadas (tempo -> PR_TEMPO; tempo2 -> ID).
+      if (tipo === T.ID && RESERVADAS.has(lexema)) tipo = RESERVADAS.get(lexema);
       avanzar(inicio, pos);
       if (tipo !== T.AUX_ESPACIO && tipo !== T.AUX_COMENTARIO) {
         const token = { tipo, lexema, linea: l0, columna: c0, inicio, fin: pos, valor: calcularValor(tipo, lexema) };
         if (tipo === T.ID) {
-          token.simbolo = fila.numero;                               // apunta a su fila
           // ¿Se parece a una reservada (compsa ~ compas)? Solo se anota: si es un error lo decide el
           // sintáctico, porque `compsa` también podría ser un nombre válido.
           const parecida = reservadaParecida(lexema);
           if (parecida) token.parecida = parecida;
         }
         tokens.push(token);
+        tablaSimbolos.agregar(token);        // todo lexema reconocido entra a la tabla de símbolos
       }
     } else {
-      // Ningún patrón reconoce este carácter: error y seguir con el siguiente.
+      // Ningún patrón reconoce este carácter: error y seguir con el siguiente (no entra a la tabla).
       const lexema = caracterEn(texto, inicio);
       pos = inicio + lexema.length;
       avanzar(inicio, pos);
@@ -89,6 +87,8 @@ export function tokenizar(texto) {
     }
   }
 
-  tokens.push({ tipo: T.TK_FNA, lexema: '', linea, columna, inicio: texto.length, fin: texto.length, valor: null });
+  const fna = { tipo: T.TK_FNA, lexema: '', linea, columna, inicio: texto.length, fin: texto.length, valor: null };
+  tokens.push(fna);
+  tablaSimbolos.cerrar(fna);
   return { tokens, errores, tablaSimbolos };
 }

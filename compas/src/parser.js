@@ -4,7 +4,6 @@
 import { GRAMATICA } from './gramatica.js';
 import { analizarGramatica } from './ll1.js';
 import { T, RESERVADAS } from './tokens.js';
-import { TablaSimbolos } from './simbolos.js';
 import { construirDerivacion } from './derivacion.js';
 
 const G = analizarGramatica(GRAMATICA, { terminalesValidos: new Set(Object.values(T)) });
@@ -42,12 +41,11 @@ class ErrorSintactico extends Error {
 
 // ---------- Analizador ----------
 class AnalizadorSintactico {
-  constructor(tokens, tablaSimbolos) {
-    // Los AUX_ERROR ya los reportó el lexer: el parser no los ve (evita errores en cascada).
-    this.tokens = tokens.filter((t) => t.tipo !== T.AUX_ERROR);
-    // La tabla de símbolos la crea el léxico; el sintáctico la completa al reconocer cada construcción.
-    this.tabla = tablaSimbolos ?? new TablaSimbolos();
-    this.repeticiones = 1;              // cuántas veces se ejecuta lo que está dentro de los 'repetir' abiertos
+  constructor(tablaSimbolos) {
+    // El sintáctico trabaja con la tabla de símbolos que creó el léxico: la recorre fila por fila.
+    // (Los errores léxicos no están en la tabla, así que el parser no los ve: no hay errores en cascada.)
+    this.tabla = tablaSimbolos;
+    this.tokens = tablaSimbolos.recorrido();
     this.i = 0;
     this.ultimo = null;                 // último token consumido (para el fin de cada nodo)
     this.errores = [];
@@ -57,7 +55,6 @@ class AnalizadorSintactico {
     // la izquierda). `corte` = cuántos eventos valen: hasta el primer error que obligó a recuperarse.
     this.eventos = [];
     this.corte = null;
-    this.todosLosTokens = tokens;
     this.usadas = new Set();            // producciones aplicadas (sirve para probar cobertura)
     this.anidado = 0;                   // cuántos 'repetir' hay abiertos ahora mismo
   }
@@ -116,10 +113,8 @@ class AnalizadorSintactico {
                        `pero se encontró '${t.lexema}'. ¿Quisiste decir '${palabra}'? (se siguió analizando como '${palabra}')`,
                      linea: t.linea, columna: t.columna, inicio: t.inicio, fin: t.fin,
                      esperados, encontrado: t.tipo, sugerencia: palabra });
-    // No era un identificador: su fila en la tabla de símbolos sobra (si ningún otro token la usa).
-    if (t.simbolo) this.tabla.descartarIdentificador(t.simbolo, this.todosLosTokens, t);
-    t.sugerencia = palabra;                                  // para mostrarlo en la tabla de tokens
-    this.tokens[this.i] = { ...t, tipo, simbolo: undefined }; // el parser sigue con la reservada correcta
+    t.sugerencia = palabra;                                  // para mostrarlo en la tabla de símbolos
+    this.tokens[this.i] = { ...t, tipo };                    // el parser sigue con la reservada correcta
     return true;
   }
 
@@ -211,7 +206,6 @@ class AnalizadorSintactico {
     let arbol = null;
     try { arbol = this.programa(); }
     catch (e) { if (!(e instanceof ErrorSintactico)) throw e; this.registrar(e.detalle); }
-    this.tabla.terminar();
     return { arbol, completo: this.errores.length === 0, errores: this.errores, detalles: this.detalles,
              reservadasMalEscritas: this.malEscritas,
              tablaSimbolos: this.tabla,
@@ -250,7 +244,6 @@ class AnalizadorSintactico {
       case T.PR_PATRON: {
         this.consumir(T.PR_PATRON);
         const id = this.consumir(T.ID);
-        this.tabla.declarar(id, 'patrón');                                 // completa la fila a la que apunta el ID
         this.consumir(T.DEL_LLAVE_ABRE);
         const hijos = this.listaPatron();
         this.consumir(T.DEL_LLAVE_CIERRA);
@@ -260,7 +253,6 @@ class AnalizadorSintactico {
         this.consumir(T.PR_PISTA);
         const id = this.consumir(T.ID);
         const titulo = this.nombrePista();
-        this.tabla.declarar(id, 'pista');
         this.consumir(T.DEL_LLAVE_ABRE);
         const hijos = this.listaPista();
         this.consumir(T.DEL_LLAVE_CIERRA);
@@ -345,7 +337,6 @@ class AnalizadorSintactico {
         const id = this.consumir(T.ID);
         const transposicion = this.transposicion();
         this.consumir(T.DEL_PUNTO_COMA);
-        this.tabla.usar(id, transposicion, this.repeticiones);
         return this.crear('Tocar', ini, { patron: id.lexema, posPatron: ubicacion(id), transposicion });
       }
       case T.PR_REPETIR: {
@@ -355,9 +346,7 @@ class AnalizadorSintactico {
         this.consumir(T.DEL_LLAVE_ABRE);
         let hijos;
         this.anidado++;
-        const fuera = this.repeticiones;
-        this.repeticiones *= veces;
-        try { hijos = this.listaPista(); } finally { this.anidado--; this.repeticiones = fuera; }
+        try { hijos = this.listaPista(); } finally { this.anidado--; }
         this.consumir(T.DEL_LLAVE_CIERRA);
         return this.crear('Repetir', ini, { veces }, hijos);
       }
@@ -389,7 +378,7 @@ class AnalizadorSintactico {
 
 const ubicacion = (t) => ({ linea: t.linea, columna: t.columna, inicio: t.inicio, fin: t.fin });
 
-// tablaSimbolos: la que creó el léxico (tokenizar). Si no se pasa, el parser usa una nueva.
-export function analizarSintactico(tokens, tablaSimbolos) {
-  return new AnalizadorSintactico(tokens, tablaSimbolos).analizar();
+// tablaSimbolos: la que creó el léxico (tokenizar). Sin ella no hay análisis sintáctico.
+export function analizarSintactico(tablaSimbolos) {
+  return new AnalizadorSintactico(tablaSimbolos).analizar();
 }
