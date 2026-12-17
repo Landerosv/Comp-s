@@ -26,7 +26,7 @@ pista piano "Intro" {
 
 ## Cómo usarlo
 
-Requiere Node 18 o superior.
+Requiere Node 18 o superior.  Todos los comandos y rutas son desde la carpeta `compas/`: cd Compas
 
 | Comando | Qué hace |
 |---|---|
@@ -172,8 +172,8 @@ Columnas: **#, Token, Lexema, Valor, Renglón y Columna**. Son los datos que usa
 ## Límites conocidos y decisiones abiertas
 
 - **Un archivo vacío es válido** (`Programa` es anulable). Exigir `tempo` o `compas` le toca al semántico.
-- **Los paréntesis** existen como tokens pero la gramática no los usa: si aparecen, el sintáctico los reporta como símbolo inesperado.
+- **Los paréntesis** existen como tokens pero la gramática no los usa: si aparecen, el sintáctico los reporta como símbolo inesperado. (fue desición propia para un agregado en el futuro)
 - **`silencio` puede ir dentro de una lista con comas** (`C4 1/4, silencio 1/4;`).
 - **Máximo 200 `repetir` anidados.** El parser es recursivo y sin tope agotaría la pila; pasado el límite se reporta un error normal.
-- **Pendiente del semántico:** patrones no definidos o repetidos, que los patrones sumen compases enteros, dinámicas incoherentes como `forte < suave`.
+- queda pendiente el semantico para LYAII
 
