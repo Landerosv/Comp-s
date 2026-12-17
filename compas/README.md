@@ -153,8 +153,6 @@ Columnas: **#, Token, Lexema, Valor, Renglón y Columna**. Son los datos que usa
 76  DEL_LLAVE_CIERRA  }         —      23       1
 ```
 
-Funciones del analizador según la actividad: tokens → árbol (hecho), tabla de símbolos (hecho), reporte de errores (hecho), chequeo de tipos (por casilla, lo impone la gramática; lo demás es semántico) y código intermedio (etapa posterior).
-
 ## Interfaz web
 
 `npm run web` y abrir <http://localhost:3000/web/>. Usa los mismos módulos de `src/` que la consola, así que lo que se ve ahí es exactamente lo que hace el compilador.
@@ -175,7 +173,7 @@ Funciones del analizador según la actividad: tokens → árbol (hecho), tabla d
 
 - **Un archivo vacío es válido** (`Programa` es anulable). Exigir `tempo` o `compas` le toca al semántico.
 - **Los paréntesis** existen como tokens pero la gramática no los usa: si aparecen, el sintáctico los reporta como símbolo inesperado.
-- **`silencio` puede ir dentro de una lista con comas** (`C4 1/4, silencio 1/4;`). Es una ampliación de la gramática; se revierte con dos líneas en `gramatica.js`.
+- **`silencio` puede ir dentro de una lista con comas** (`C4 1/4, silencio 1/4;`).
 - **Máximo 200 `repetir` anidados.** El parser es recursivo y sin tope agotaría la pila; pasado el límite se reporta un error normal.
 - **Pendiente del semántico:** patrones no definidos o repetidos, que los patrones sumen compases enteros, dinámicas incoherentes como `forte < suave`.
 
